@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import type { Banner, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import type { ActionResult } from './types';
+import { requirePanelUser } from '@/lib/auth/server';
 
 function generateBannerId(title: string, order: number): string {
   const slug = title
@@ -28,6 +29,7 @@ export type CreateBannerInput = {
 export type UpdateBannerInput = Partial<CreateBannerInput>;
 
 export async function createBanner(input: CreateBannerInput): Promise<ActionResult<Banner>> {
+  await requirePanelUser();
   try {
     const order =
       input.order ??
@@ -64,6 +66,7 @@ export async function updateBanner(
   id: string,
   input: UpdateBannerInput
 ): Promise<ActionResult<Banner>> {
+  await requirePanelUser();
   try {
     const data: Prisma.BannerUpdateInput = { ...input };
 
@@ -85,6 +88,7 @@ export async function updateBanner(
 }
 
 export async function deleteBanner(id: string): Promise<ActionResult> {
+  await requirePanelUser();
   try {
     await prisma.banner.delete({ where: { id } });
 
@@ -101,6 +105,7 @@ export async function deleteBanner(id: string): Promise<ActionResult> {
 }
 
 export async function reorderBanners(orderedIds: string[]): Promise<ActionResult<Banner[]>> {
+  await requirePanelUser();
   try {
     await prisma.$transaction(
       orderedIds.map((id, index) =>

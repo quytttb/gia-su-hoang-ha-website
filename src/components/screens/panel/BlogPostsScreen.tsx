@@ -2,29 +2,29 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import BlogPostTable from '@/components/panel/blog/BlogPostTable';
 import BlogPostForm from '@/components/panel/blog/BlogPostForm';
-import { listPosts } from '@/data/blog';
+import { listAdminPosts, type ListAdminPostsOptions } from '@/data/blog';
 import { updatePost } from '@/actions/blog';
 import { blogCategories } from '@/constants/blogData';
 import { toast } from 'sonner';
 import { queryKeys } from '@/lib/queryKeys';
 
-type AdminPost = {
+export type AdminPost = {
   id: string;
   title: string;
   subtitle?: string;
   slug?: string;
-  tags?: string[];
-  status?: string;
-  featured?: boolean;
+  tags: string[];
+  status: 'draft' | 'published' | 'archived';
+  featured: boolean;
   viewCount?: number;
   publishedAt?: string;
-  categoryId?: string;
+  categoryId: string;
   coverImage?: { url: string };
-  contentMarkdown?: string;
+  contentMarkdown: string;
 };
 
 const mapPostForAdmin = (
-  post: Awaited<ReturnType<typeof listPosts>>['posts'][number]
+  post: Awaited<ReturnType<typeof listAdminPosts>>['posts'][number]
 ): AdminPost => ({
   id: post.id,
   title: post.title,
@@ -37,40 +37,35 @@ const mapPostForAdmin = (
   publishedAt: post.publishedAt,
   categoryId: post.category?.id,
   coverImage: post.imageUrl ? { url: post.imageUrl } : undefined,
-  contentMarkdown: (post as AdminPost).contentMarkdown,
+  contentMarkdown: post.contentMarkdown,
 });
 
 const BlogPostsScreen: React.FC = () => {
   const [formOpen, setFormOpen] = useState(false);
   const [editingPost, setEditingPost] = useState<AdminPost | null>(null);
-  const [filter, setFilter] = useState<{ categoryId?: string; status?: string; search?: string }>(
-    {}
-  );
+  const [filter, setFilter] = useState<ListAdminPostsOptions>({ status: 'all' });
   const queryClient = useQueryClient();
 
   const catList = blogCategories.map(c => ({ id: c.id, name: c.name }));
 
   const { data, isLoading, fetchNextPage, hasNextPage, refetch } = useInfiniteQuery({
-    queryKey: queryKeys.blogPosts.admin(filter),
+    queryKey: queryKeys.blogPosts.admin({ ...filter }),
     queryFn: ({ pageParam }) =>
-      listPosts({
+      listAdminPosts({
         pageSize: 10,
         cursor: pageParam,
         categoryId: filter.categoryId,
-        status: filter.status as 'draft' | 'published' | 'archived' | undefined,
+        status: filter.status,
+        search: filter.search,
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: lastPage => lastPage.cursor ?? undefined,
   });
 
-  const posts = useMemo(() => {
-    const allPosts = (data?.pages.flatMap(page => page.posts) ?? []).map(mapPostForAdmin);
-    if (!filter.search) return allPosts;
-    const s = filter.search.toLowerCase();
-    return allPosts.filter(
-      p => p.title.toLowerCase().includes(s) || (p.tags || []).some(t => t.includes(s))
-    );
-  }, [data, filter.search]);
+  const posts = useMemo(
+    () => (data?.pages.flatMap(page => page.posts) ?? []).map(mapPostForAdmin),
+    [data]
+  );
 
   useEffect(() => {
     const handler = () => {

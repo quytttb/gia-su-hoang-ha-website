@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma';
 import type { Banner } from '@/types';
+import { requirePanelUser } from '@/lib/auth/server';
 
 type BannerRecord = Awaited<ReturnType<typeof prisma.banner.findMany>>[number];
 
@@ -20,6 +21,7 @@ function toBanner(record: BannerRecord): Banner {
 }
 
 export async function getAllBanners(): Promise<Banner[]> {
+  await requirePanelUser();
   try {
     const records = await prisma.banner.findMany({
       orderBy: { order: 'asc' },

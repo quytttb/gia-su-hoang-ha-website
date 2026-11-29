@@ -26,6 +26,7 @@ import Cropper from 'react-easy-crop';
 import getCroppedImg from '../../../utils/cropImage';
 import { Dialog as CropDialog, DialogContent as CropDialogContent } from '../../ui/dialog';
 import { blogPostFormSchema, type BlogPostFormValues } from '@/lib/validations/panel';
+import type { AdminPost } from '@/components/screens/panel/BlogPostsScreen';
 
 type UploadProgress = {
   progress: number;
@@ -44,7 +45,7 @@ interface BlogPostFormProps {
   isOpen: boolean;
   onClose: () => void;
   onSaved: () => void;
-  post?: any; // future: BlogPost
+  post?: AdminPost | null;
   categories: { id: string; name: string }[];
 }
 
@@ -235,12 +236,10 @@ export const BlogPostForm: React.FC<BlogPostFormProps> = ({
 
   const readTime = computeReadTime(contentMarkdown);
 
-  let rawPreview = marked.parse(contentMarkdown || '') as any;
-  if (rawPreview instanceof Promise) {
-    // Should not normally happen in this config; fallback empty
-    rawPreview = '';
-  }
-  const previewHtml = DOMPurify.sanitize(rawPreview as string);
+  const parsedPreview = marked.parse(contentMarkdown || '');
+  const rawPreview = typeof parsedPreview === 'string' ? parsedPreview : '';
+  // DOMPurify is intentionally browser-side only; persisted/public HTML is sanitized on the server.
+  const previewHtml = typeof window === 'undefined' ? '' : DOMPurify.sanitize(rawPreview);
 
   const onSubmit = async (values: BlogPostFormValues) => {
     setSaving(true);

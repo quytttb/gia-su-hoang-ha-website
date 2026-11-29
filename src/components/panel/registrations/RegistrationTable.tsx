@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Registration } from '../../../types';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import StatusBadge from '@/components/shared/StatusBadge';
 import { registrationStatusConfig } from '@/lib/ui/status-badges';
 import { Card, CardContent } from '@/components/ui/card';
-import PanelTableSkeleton from '@/components/panel/shared/PanelTableSkeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import {
   Table,
@@ -29,10 +28,22 @@ import { Textarea } from '../../../components/ui/textarea';
 import { toast } from 'sonner';
 import RegistrationDetail from './RegistrationDetail';
 import BulkActions from './BulkActions';
+import { Checkbox } from '@/components/ui/checkbox';
+import TablePagination from '@/components/panel/shared/TablePagination';
 
 interface RegistrationTableProps {
   registrations: Registration[];
   loading: boolean;
+  error?: string | null;
+  page: number;
+  totalPages: number;
+  total: number;
+  pageSize: number;
+  filterStatus: string;
+  searchTerm: string;
+  onPageChange: (page: number) => void;
+  onFilterStatusChange: (status: string) => void;
+  onSearchTermChange: (search: string) => void;
   onApprove: (id: string) => Promise<void>;
   onReject: (id: string, reason: string) => Promise<void>;
   onApproveMultiple?: (ids: string[]) => Promise<void>;
@@ -45,6 +56,16 @@ interface RegistrationTableProps {
 const RegistrationTable: React.FC<RegistrationTableProps> = ({
   registrations,
   loading,
+  error,
+  page,
+  totalPages,
+  total,
+  pageSize,
+  filterStatus,
+  searchTerm,
+  onPageChange,
+  onFilterStatusChange,
+  onSearchTermChange,
   onApprove,
   onReject,
   onApproveMultiple,
@@ -59,28 +80,15 @@ const RegistrationTable: React.FC<RegistrationTableProps> = ({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
-  const [filterStatus, setFilterStatus] = useState('all');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const safePage = Math.min(Math.max(page, 1), Math.max(totalPages, 1));
+  const startIndex = (safePage - 1) * pageSize;
 
-  // Filter registrations
-  const filteredRegistrations = registrations.filter(registration => {
-    const matchesStatus = filterStatus === 'all' || registration.status === filterStatus;
-    const matchesSearch =
-      searchTerm === '' ||
-      registration.studentName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      registration.parentName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      registration.studentPhone.includes(searchTerm) ||
-      registration.parentPhone.includes(searchTerm);
-
-    return matchesStatus && matchesSearch;
-  });
-
-  // Pagination
-  const totalPages = Math.ceil(filteredRegistrations.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const paginatedRegistrations = filteredRegistrations.slice(startIndex, startIndex + itemsPerPage);
+  useEffect(() => {
+    const pendingIds = new Set(
+      registrations.filter(registration => registration.status === 'pending').map(({ id }) => id)
+    );
+    setSelectedIds(ids => ids.filter(id => pendingIds.has(id)));
+  }, [registrations]);
 
   const handleApprove = async (registration: Registration) => {
     try {
@@ -114,7 +122,7 @@ const RegistrationTable: React.FC<RegistrationTableProps> = ({
 
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
-      const selectableIds = paginatedRegistrations
+      const selectableIds = registrations
         .filter(reg => reg.status === 'pending')
         .map(reg => reg.id);
       setSelectedIds(selectableIds);
@@ -132,8 +140,8 @@ const RegistrationTable: React.FC<RegistrationTableProps> = ({
   };
 
   const isAllSelected =
-    paginatedRegistrations.filter(reg => reg.status === 'pending').length > 0 &&
-    paginatedRegistrations
+    registrations.filter(reg => reg.status === 'pending').length > 0 &&
+    registrations
       .filter(reg => reg.status === 'pending')
       .every(reg => selectedIds.includes(reg.id));
 
@@ -148,10 +156,6 @@ const RegistrationTable: React.FC<RegistrationTableProps> = ({
       await onRejectMultiple(ids, reason);
     }
   };
-
-  if (loading) {
-    return <PanelTableSkeleton count={5} />;
-  }
 
   return (
     <>
@@ -171,18 +175,16 @@ const RegistrationTable: React.FC<RegistrationTableProps> = ({
           <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
             <div>
               <h3 className="text-lg font-semibold text-foreground">Danh sách đăng ký</h3>
-              <p className="text-sm text-muted-foreground">
-                Tổng cộng {filteredRegistrations.length} đăng ký
-              </p>
+              <p className="text-sm text-muted-foreground">Tổng cộng {total} đăng ký</p>
             </div>
             <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
               <Input
                 placeholder="Tìm kiếm theo tên, SĐT..."
                 value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
+                onChange={e => onSearchTermChange(e.target.value)}
                 className="w-full sm:w-64"
               />
-              <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <Select value={filterStatus} onValueChange={onFilterStatusChange}>
                 <SelectTrigger className="w-full sm:w-[180px]">
                   <SelectValue placeholder="Tất cả trạng thái" />
                 </SelectTrigger>
@@ -204,11 +206,10 @@ const RegistrationTable: React.FC<RegistrationTableProps> = ({
             <TableRow className="bg-muted/50 hover:bg-muted/50">
               {(onApproveMultiple || onRejectMultiple) && (
                 <TableHead className="w-12">
-                  <input
-                    type="checkbox"
+                  <Checkbox
+                    aria-label="Chọn tất cả đăng ký đang chờ trên trang này"
                     checked={isAllSelected}
-                    onChange={e => handleSelectAll(e.target.checked)}
-                    className="rounded border-input"
+                    onCheckedChange={checked => handleSelectAll(checked === true)}
                   />
                 </TableHead>
               )}
@@ -221,7 +222,25 @@ const RegistrationTable: React.FC<RegistrationTableProps> = ({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paginatedRegistrations.length === 0 ? (
+            {loading ? (
+              <TableRow>
+                <TableCell
+                  colSpan={onApproveMultiple || onRejectMultiple ? 7 : 6}
+                  className="text-center py-8 text-muted-foreground"
+                >
+                  Đang tải danh sách đăng ký...
+                </TableCell>
+              </TableRow>
+            ) : error ? (
+              <TableRow>
+                <TableCell
+                  colSpan={onApproveMultiple || onRejectMultiple ? 7 : 6}
+                  className="text-center py-8 text-destructive"
+                >
+                  {error}
+                </TableCell>
+              </TableRow>
+            ) : registrations.length === 0 ? (
               <TableRow>
                 <TableCell
                   colSpan={onApproveMultiple || onRejectMultiple ? 7 : 6}
@@ -231,15 +250,17 @@ const RegistrationTable: React.FC<RegistrationTableProps> = ({
                 </TableCell>
               </TableRow>
             ) : (
-              paginatedRegistrations.map(registration => (
+              registrations.map(registration => (
                 <TableRow key={registration.id} className="hover:bg-muted/50">
                   {(onApproveMultiple || onRejectMultiple) && (
                     <TableCell>
-                      <input
-                        type="checkbox"
+                      <Checkbox
+                        aria-label={`Chọn đăng ký của ${registration.studentName}`}
                         checked={selectedIds.includes(registration.id)}
-                        onChange={e => handleSelectOne(registration.id, e.target.checked)}
-                        className="rounded border-input"
+                        disabled={registration.status !== 'pending'}
+                        onCheckedChange={checked =>
+                          handleSelectOne(registration.id, checked === true)
+                        }
                       />
                     </TableCell>
                   )}
@@ -353,43 +374,18 @@ const RegistrationTable: React.FC<RegistrationTableProps> = ({
         </Table>
 
         {/* Pagination */}
-        {totalPages > 1 && (
-          <CardContent className="p-4 border-t flex justify-between items-center">
+        {!error && total > 0 && (
+          <CardContent className="p-4 border-t flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
             <div className="text-sm text-muted-foreground">
-              Hiển thị {startIndex + 1}-
-              {Math.min(startIndex + itemsPerPage, filteredRegistrations.length)} của{' '}
-              {filteredRegistrations.length}
+              Hiển thị {startIndex + 1}-{Math.min(startIndex + registrations.length, total)} của{' '}
+              {total}
             </div>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage(currentPage - 1)}
-                disabled={currentPage === 1}
-              >
-                Trước
-              </Button>
-              <div className="flex gap-1">
-                {[...Array(totalPages)].map((_, i) => (
-                  <Button
-                    key={i}
-                    variant={currentPage === i + 1 ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setCurrentPage(i + 1)}
-                  >
-                    {i + 1}
-                  </Button>
-                ))}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage(currentPage + 1)}
-                disabled={currentPage === totalPages}
-              >
-                Sau
-              </Button>
-            </div>
+            <TablePagination
+              page={safePage}
+              totalPages={totalPages}
+              onPageChange={onPageChange}
+              className="flex items-center justify-end gap-2"
+            />
           </CardContent>
         )}
       </Card>

@@ -34,7 +34,6 @@ export interface RegisterData {
   password: string;
   name: string;
   phone?: string;
-  role?: UserRole;
 }
 
 // Role permissions

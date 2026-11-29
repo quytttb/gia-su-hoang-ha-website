@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import type { CenterInfo, GalleryImage, Prisma, SiteAsset } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import type { ActionResult } from './types';
+import { requirePanelUser } from '@/lib/auth/server';
 
 export type SetCenterInfoInput = {
   name: string;
@@ -35,6 +36,7 @@ export type SiteAssetInput = {
 };
 
 export async function setCenterInfo(input: SetCenterInfoInput): Promise<ActionResult<CenterInfo>> {
+  await requirePanelUser(['admin']);
   try {
     const centerInfo = await prisma.centerInfo.upsert({
       where: { id: 'center-info' },
@@ -61,6 +63,7 @@ export async function setCenterInfo(input: SetCenterInfoInput): Promise<ActionRe
 export async function upsertGalleryImages(
   images: GalleryImageInput[]
 ): Promise<ActionResult<GalleryImage[]>> {
+  await requirePanelUser(['admin']);
   try {
     const results = await prisma.$transaction(
       images.map((image, index) => {
@@ -96,6 +99,7 @@ export async function upsertGalleryImages(
 }
 
 export async function upsertSiteAsset(input: SiteAssetInput): Promise<ActionResult<SiteAsset>> {
+  await requirePanelUser(['admin']);
   try {
     const asset = await prisma.siteAsset.upsert({
       where: { key: input.key },

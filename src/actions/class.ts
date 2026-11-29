@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import type { Class, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import type { ActionResult } from './types';
+import { requirePanelUser } from '@/lib/auth/server';
 
 export type CreateClassInput = {
   name: string;
@@ -23,6 +24,7 @@ export type CreateClassInput = {
 export type UpdateClassInput = Partial<CreateClassInput>;
 
 export async function createClass(input: CreateClassInput): Promise<ActionResult<Class>> {
+  await requirePanelUser();
   try {
     const classRecord = await prisma.class.create({
       data: {
@@ -58,6 +60,7 @@ export async function updateClass(
   id: string,
   input: UpdateClassInput
 ): Promise<ActionResult<Class>> {
+  await requirePanelUser();
   try {
     const data: Prisma.ClassUpdateInput = { ...input };
 
@@ -89,6 +92,7 @@ export async function updateClass(
 }
 
 export async function deleteClass(id: string): Promise<ActionResult> {
+  await requirePanelUser();
   try {
     await prisma.class.delete({ where: { id } });
 

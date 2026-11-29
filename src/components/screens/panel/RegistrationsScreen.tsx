@@ -1,254 +1,196 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import RegistrationTable from '@/components/panel/registrations/RegistrationTable';
 import RegistrationStats from '@/components/panel/registrations/RegistrationStats';
-import { Registration } from '@/types';
-import { getRegistrations } from '@/data/registrations';
-import { getClassById } from '@/data/classes';
+import {
+  getRegistrations,
+  getRegistrationStats,
+  type RegistrationListOptions,
+} from '@/data/registrations';
+import { getAdminClassById } from '@/data/classes';
 import { approveRegistration, rejectRegistration } from '@/actions/registration';
 import { useAuth } from '@/contexts/AuthContext';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 
-interface PageRegistrationStats {
-  totalRegistrations: number;
-  pendingRegistrations: number;
-  approvedRegistrations: number;
-  rejectedRegistrations: number;
-  recentRegistrations: number;
-}
-
-const computeRegistrationStats = (registrations: Registration[]): PageRegistrationStats => {
-  const sevenDaysAgo = new Date();
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-  return {
-    totalRegistrations: registrations.length,
-    pendingRegistrations: registrations.filter(r => r.status === 'pending').length,
-    approvedRegistrations: registrations.filter(r => r.status === 'approved').length,
-    rejectedRegistrations: registrations.filter(r => r.status === 'rejected').length,
-    recentRegistrations: registrations.filter(r => {
-      const date = new Date(r.registrationDate);
-      return !Number.isNaN(date.getTime()) && date > sevenDaysAgo;
-    }).length,
-  };
-};
-
 const RegistrationsScreen: React.FC = () => {
   const searchParams = useSearchParams();
-  const [registrations, setRegistrations] = useState<Registration[]>([]);
-  const [filteredClassName, setFilteredClassName] = useState<string>('');
-  const [stats, setStats] = useState<PageRegistrationStats>({
-    totalRegistrations: 0,
-    pendingRegistrations: 0,
-    approvedRegistrations: 0,
-    rejectedRegistrations: 0,
-    recentRegistrations: 0,
-  });
-  const [loading, setLoading] = useState(true);
-  const [statsLoading, setStatsLoading] = useState(true);
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'class' | 'tutor'>('class');
-
+  const [page, setPage] = useState(1);
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const classId = searchParams?.get('classId') ?? null;
 
-  const fetchRegistrations = async () => {
-    try {
-      setLoading(true);
-
-      if (activeTab === 'class' && classId) {
-        const classRegistrations = await getRegistrations({ classId });
-        setRegistrations(classRegistrations);
-
-        try {
-          const classData = await getClassById(classId);
-          if (classData) {
-            setFilteredClassName(classData.name);
-          }
-        } catch (err) {
-          console.error('Error fetching class info:', err);
-        }
-      } else {
-        const allRegistrations = await getRegistrations();
-        setRegistrations(allRegistrations);
-        setFilteredClassName('');
-      }
-    } catch {
-      toast.error('Lỗi', { description: 'Không thể tải danh sách đăng ký' });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchStats = async () => {
-    try {
-      setStatsLoading(true);
-      const allRegistrations = await getRegistrations();
-      setStats(computeRegistrationStats(allRegistrations));
-    } catch (err) {
-      console.error('Error fetching registration stats:', err);
-    } finally {
-      setStatsLoading(false);
-    }
-  };
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(searchTerm.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm]);
 
   useEffect(() => {
-    fetchRegistrations();
-    fetchStats();
-  }, [classId, activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
+    setPage(1);
+  }, [activeTab, classId, filterStatus, debouncedSearch]);
+
+  const listOptions: RegistrationListOptions = {
+    page,
+    kind: activeTab,
+    status: filterStatus as RegistrationListOptions['status'],
+    search: debouncedSearch,
+    ...(activeTab === 'class' && classId ? { classId } : {}),
+  };
+  const registrationQuery = useQuery({
+    queryKey: ['panel-registrations', user?.uid, listOptions],
+    queryFn: () => getRegistrations(listOptions),
+    enabled: Boolean(user?.uid),
+  });
+  const statsOptions = {
+    kind: activeTab,
+    ...(activeTab === 'class' && classId ? { classId } : {}),
+  } as const;
+  const statsQuery = useQuery({
+    queryKey: ['panel-registration-stats', user?.uid, statsOptions],
+    queryFn: () => getRegistrationStats(statsOptions),
+    enabled: Boolean(user?.uid),
+  });
+  const classQuery = useQuery({
+    queryKey: ['panel-registration-class', user?.uid, classId],
+    queryFn: () => getAdminClassById(classId as string),
+    enabled: Boolean(user?.uid && classId && activeTab === 'class'),
+  });
+
+  useEffect(() => {
+    const serverPage = registrationQuery.data?.page;
+    if (serverPage && serverPage !== page) setPage(serverPage);
+  }, [page, registrationQuery.data?.page]);
 
   const handleApprove = async (registrationId: string) => {
-    if (!user) return;
-
-    const result = await approveRegistration(registrationId, user.uid, user.email || 'Admin');
-    if (!result.success) {
-      throw new Error(result.error ?? 'Không thể duyệt đăng ký');
-    }
+    if (!user) throw new Error('Phiên đăng nhập không hợp lệ');
+    const result = await approveRegistration(registrationId);
+    if (!result.success) throw new Error(result.error ?? 'Không thể duyệt đăng ký');
   };
 
   const handleReject = async (registrationId: string, reason: string) => {
-    if (!user) return;
-
-    const result = await rejectRegistration(registrationId, reason, user.uid);
-    if (!result.success) {
-      throw new Error(result.error ?? 'Không thể từ chối đăng ký');
-    }
+    if (!user) throw new Error('Phiên đăng nhập không hợp lệ');
+    const result = await rejectRegistration(registrationId, reason);
+    if (!result.success) throw new Error(result.error ?? 'Không thể từ chối đăng ký');
   };
 
   const handleApproveMultiple = async (registrationIds: string[]) => {
-    if (!user) return;
-
-    const results = await Promise.allSettled(
-      registrationIds.map(id => approveRegistration(id, user.uid, user.email || 'Admin'))
-    );
-    const failures = results.filter(
-      result =>
-        result.status === 'rejected' || (result.status === 'fulfilled' && !result.value.success)
-    );
-
-    if (failures.length > 0) {
-      throw new Error(`Không thể duyệt ${failures.length} đăng ký`);
-    }
+    const results = await Promise.allSettled(registrationIds.map(id => handleApprove(id)));
+    const failures = results.filter(result => result.status === 'rejected');
+    if (failures.length > 0) throw new Error(`Không thể duyệt ${failures.length} đăng ký`);
   };
 
   const handleRejectMultiple = async (registrationIds: string[], reason: string) => {
-    if (!user) return;
-
-    const results = await Promise.allSettled(
-      registrationIds.map(id => rejectRegistration(id, reason, user.uid))
-    );
-    const failures = results.filter(
-      result =>
-        result.status === 'rejected' || (result.status === 'fulfilled' && !result.value.success)
-    );
-
-    if (failures.length > 0) {
-      throw new Error(`Không thể từ chối ${failures.length} đăng ký`);
-    }
+    const results = await Promise.allSettled(registrationIds.map(id => handleReject(id, reason)));
+    const failures = results.filter(result => result.status === 'rejected');
+    if (failures.length > 0) throw new Error(`Không thể từ chối ${failures.length} đăng ký`);
   };
 
   const handleRefresh = () => {
-    fetchRegistrations();
-    fetchStats();
+    void registrationQuery.refetch();
+    void statsQuery.refetch();
   };
 
   useEffect(() => {
     const listener = () => handleRefresh();
     window.addEventListener('panel-global-refresh', listener);
     return () => window.removeEventListener('panel-global-refresh', listener);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, classId]);
+  });
 
-  const classRegistrations = registrations.filter(r => r.type === 'class');
-  const tutorRegistrations = registrations.filter(
-    r => r.type === 'tutor_teacher' || r.type === 'tutor_student'
-  );
+  const pageData = registrationQuery.data;
+  const filteredClassName = classQuery.data?.name ?? '';
+  const tableError = registrationQuery.error
+    ? 'Không thể tải danh sách đăng ký. Vui lòng thử lại.'
+    : null;
 
   return (
-    <>
-      <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              {classId && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => window.history.back()}
-                  className="p-1"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                </Button>
-              )}
-              <h2 className="text-2xl font-bold text-foreground">
-                {activeTab === 'class'
-                  ? classId
-                    ? `Đăng ký - ${filteredClassName}`
-                    : 'Quản lý Đăng ký lớp học'
-                  : 'Quản lý Đăng ký tìm gia sư'}
-              </h2>
-            </div>
-            <p className="text-muted-foreground">
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            {classId && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => window.history.back()}
+                className="p-1"
+                aria-label="Quay lại"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+            )}
+            <h2 className="text-2xl font-bold text-foreground">
               {activeTab === 'class'
                 ? classId
-                  ? `Xem các đăng ký cho lớp học "${filteredClassName}"`
-                  : 'Xem và xử lý các đăng ký lớp học từ học viên.'
-                : 'Xem và xử lý các yêu cầu tìm gia sư từ phụ huynh.'}
-            </p>
+                  ? `Đăng ký${filteredClassName ? ` - ${filteredClassName}` : ''}`
+                  : 'Quản lý Đăng ký lớp học'
+                : 'Quản lý Đăng ký tìm gia sư'}
+            </h2>
           </div>
+          <p className="text-muted-foreground">
+            {activeTab === 'class'
+              ? classId
+                ? filteredClassName
+                  ? `Xem các đăng ký cho lớp học "${filteredClassName}"`
+                  : 'Xem các đăng ký của lớp học đã chọn.'
+                : 'Xem và xử lý các đăng ký lớp học từ học viên.'
+              : 'Xem và xử lý các yêu cầu tìm gia sư từ phụ huynh.'}
+          </p>
         </div>
-
-        <div className="flex space-x-4 border-b mb-6">
-          <Button
-            variant={activeTab === 'class' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setActiveTab('class')}
-          >
-            Đăng ký lớp học
-          </Button>
-          <Button
-            variant={activeTab === 'tutor' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setActiveTab('tutor')}
-          >
-            Tìm gia sư
-          </Button>
-        </div>
-
-        {activeTab === 'class' && (
-          <>
-            <RegistrationStats stats={stats} loading={statsLoading} />
-            <RegistrationTable
-              key="class"
-              registrations={classRegistrations}
-              loading={loading}
-              onApprove={handleApprove}
-              onReject={handleReject}
-              onApproveMultiple={handleApproveMultiple}
-              onRejectMultiple={handleRejectMultiple}
-              onRefresh={handleRefresh}
-            />
-          </>
-        )}
-
-        {activeTab === 'tutor' && (
-          <RegistrationTable
-            key="tutor"
-            registrations={tutorRegistrations}
-            loading={loading}
-            onApprove={handleApprove}
-            onReject={handleReject}
-            onApproveMultiple={handleApproveMultiple}
-            onRejectMultiple={handleRejectMultiple}
-            onRefresh={handleRefresh}
-            isTutorTab={true}
-          />
-        )}
       </div>
-    </>
+
+      <div className="flex space-x-4 border-b mb-6">
+        <Button
+          variant={activeTab === 'class' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => setActiveTab('class')}
+        >
+          Đăng ký lớp học
+        </Button>
+        <Button
+          variant={activeTab === 'tutor' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => setActiveTab('tutor')}
+        >
+          Tìm gia sư
+        </Button>
+      </div>
+
+      {activeTab === 'class' && (
+        <RegistrationStats
+          stats={statsQuery.data}
+          loading={statsQuery.isPending}
+          error={statsQuery.isError}
+        />
+      )}
+
+      <RegistrationTable
+        key={activeTab}
+        registrations={pageData?.registrations ?? []}
+        loading={registrationQuery.isPending || registrationQuery.isFetching}
+        error={tableError}
+        page={pageData?.page ?? page}
+        pageSize={pageData?.pageSize ?? 10}
+        total={pageData?.total ?? 0}
+        totalPages={pageData?.totalPages ?? 1}
+        filterStatus={filterStatus}
+        searchTerm={searchTerm}
+        onPageChange={setPage}
+        onFilterStatusChange={setFilterStatus}
+        onSearchTermChange={setSearchTerm}
+        onApprove={handleApprove}
+        onReject={handleReject}
+        onApproveMultiple={handleApproveMultiple}
+        onRejectMultiple={handleRejectMultiple}
+        onRefresh={handleRefresh}
+        isTutorTab={activeTab === 'tutor'}
+      />
+    </div>
   );
 };
 

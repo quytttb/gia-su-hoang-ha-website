@@ -4,7 +4,14 @@ import {
   useMutation,
   type UseInfiniteQueryOptions,
 } from '@tanstack/react-query';
-import { listPosts, getPostBySlug, getRelatedPosts, type ListPostsOptions } from '@/data/blog';
+import {
+  listPosts,
+  listAdminPosts,
+  getPostBySlug,
+  getRelatedPosts,
+  type ListPostsOptions,
+  type ListAdminPostsOptions,
+} from '@/data/blog';
 import { incrementViewCount } from '@/actions/blog';
 import { queryKeys } from '@/lib/queryKeys';
 import type { BlogPost } from '@/types';
@@ -22,11 +29,11 @@ export const useBlogPosts = (options?: ListPostsOptions) =>
     },
   });
 
-export const useAdminBlogPosts = (options?: ListPostsOptions) =>
+export const useAdminBlogPosts = (options?: ListAdminPostsOptions) =>
   useQuery({
     queryKey: queryKeys.blogPosts.admin({ ...(options ?? {}) }),
     queryFn: async () => {
-      const result = await listPosts({ ...options, status: options?.status ?? undefined });
+      const result = await listAdminPosts(options);
       return result.posts;
     },
   });

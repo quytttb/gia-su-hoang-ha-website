@@ -15,16 +15,18 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import type { AdminPost } from '@/components/screens/panel/BlogPostsScreen';
+import type { ListAdminPostsOptions } from '@/data/blog';
 
 interface BlogPostTableProps {
-  posts: any[]; // BlogPost
-  onEdit: (post: any) => void;
-  onDelete: (post: any) => void;
+  posts: AdminPost[];
+  onEdit: (post: AdminPost) => void;
+  onDelete: (post: AdminPost) => void;
   onCreate: () => void;
   onLoadMore: () => void;
   hasMore: boolean;
   categories: { id: string; name: string }[];
-  onFilter: (f: { categoryId?: string; status?: string; search?: string }) => void;
+  onFilter: (filter: ListAdminPostsOptions) => void;
 }
 
 export const BlogPostTable: React.FC<BlogPostTableProps> = ({
@@ -45,7 +47,7 @@ export const BlogPostTable: React.FC<BlogPostTableProps> = ({
     onFilter({
       search: search || undefined,
       categoryId: categoryId === 'all' ? undefined : categoryId,
-      status: status === 'all' ? undefined : status,
+      status: status as ListAdminPostsOptions['status'],
     });
   };
 
@@ -154,7 +156,7 @@ export const BlogPostTable: React.FC<BlogPostTableProps> = ({
                       {p.slug}
                     </p>
                     <div className="flex flex-wrap gap-1">
-                      {(p.tags || []).slice(0, 3).map((t: string) => (
+                      {p.tags.slice(0, 3).map(t => (
                         <Badge key={t} variant="secondary" className="text-[10px]">
                           {t}
                         </Badge>
@@ -200,9 +202,7 @@ export const BlogPostTable: React.FC<BlogPostTableProps> = ({
                   {p.viewCount || 0}
                 </TableCell>
                 <TableCell className="align-top text-center text-[11px]">
-                  {p.publishedAt?.seconds
-                    ? format(new Date(p.publishedAt.seconds * 1000), 'dd/MM/yyyy')
-                    : '-'}
+                  {p.publishedAt ? format(new Date(p.publishedAt), 'dd/MM/yyyy') : '-'}
                 </TableCell>
                 <TableCell className="align-top text-center">
                   <div className="flex items-start justify-center gap-1">

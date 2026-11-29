@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import type { Prisma, Schedule, ScheduleStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import type { ActionResult } from './types';
+import { requirePanelUser } from '@/lib/auth/server';
 
 export type CreateScheduleInput = {
   classId: string;
@@ -52,6 +53,7 @@ function parseStartDate(value: Date | string): Date {
 }
 
 export async function createSchedule(input: CreateScheduleInput): Promise<ActionResult<Schedule>> {
+  await requirePanelUser();
   try {
     const relations = await resolveScheduleRelations(input.classId, input.tutorId);
     if ('error' in relations) {
@@ -90,6 +92,7 @@ export async function updateSchedule(
   id: string,
   input: UpdateScheduleInput
 ): Promise<ActionResult<Schedule>> {
+  await requirePanelUser();
   try {
     const data: Prisma.ScheduleUpdateInput = {};
 
@@ -141,6 +144,7 @@ export async function updateSchedule(
 }
 
 export async function deleteSchedule(id: string): Promise<ActionResult> {
+  await requirePanelUser();
   try {
     await prisma.schedule.delete({ where: { id } });
 

@@ -25,32 +25,36 @@ const toRecentMessage = (msg: ContactMessage): RecentMessage => ({
   createdAt: msg.createdAt,
 });
 
+let notificationInterval: ReturnType<typeof setInterval> | null = null;
+let pollingGeneration = 0;
+
 export const useNotificationStore = create<NotificationStore>(set => ({
   newMessagesCount: 0,
   recentMessages: [],
   refreshNotifications: async () => {
+    if (!notificationInterval) return;
+    const generation = pollingGeneration;
     try {
       const [newMessagesCount, recent] = await Promise.all([
         getNewContactCount(),
         getRecentNewContacts(5),
       ]);
+      if (generation !== pollingGeneration) return;
       set({
         newMessagesCount,
         recentMessages: recent.map(toRecentMessage),
       });
-    } catch (error) {
-      console.error('Error refreshing notifications:', error);
+    } catch {
+      if (generation === pollingGeneration) console.warn('Không thể tải thông báo panel');
     }
   },
 }));
 
-let notificationInterval: ReturnType<typeof setInterval> | null = null;
-
 export const startNotificationPolling = () => {
   if (notificationInterval) return;
   const { refreshNotifications } = useNotificationStore.getState();
-  refreshNotifications();
-  notificationInterval = setInterval(refreshNotifications, 5000);
+  notificationInterval = setInterval(refreshNotifications, 30_000);
+  void refreshNotifications();
 };
 
 export const stopNotificationPolling = () => {
@@ -58,4 +62,6 @@ export const stopNotificationPolling = () => {
     clearInterval(notificationInterval);
     notificationInterval = null;
   }
+  pollingGeneration += 1;
+  useNotificationStore.setState({ newMessagesCount: 0, recentMessages: [] });
 };

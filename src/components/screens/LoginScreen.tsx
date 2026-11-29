@@ -25,7 +25,8 @@ const LoginScreen: React.FC = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const from = searchParams?.get('from') || '/panel';
+  const requestedFrom = searchParams?.get('from');
+  const from = requestedFrom?.startsWith('/panel') ? requestedFrom : '/panel';
 
   useEffect(() => {
     if (user) {
@@ -33,13 +34,10 @@ const LoginScreen: React.FC = () => {
     }
   }, [user, router, from]);
 
-  useEffect(() => {
-    clearError();
-    setLocalError(null);
-  }, [credentials.email, credentials.password, clearError]);
-
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
+    clearError();
+    setLocalError(null);
     setCredentials(prev => ({ ...prev, [name]: value }));
   };
 

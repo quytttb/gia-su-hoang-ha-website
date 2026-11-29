@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import ClassDetailScreen from '@/components/screens/ClassDetailScreen';
-import { hasSupabaseConfig } from '@/lib/env';
 import { getClassById } from '@/data/classes';
 import { getSchedulesByClassId } from '@/data/schedules';
 import { buildMetadata } from '@/lib/metadata';
@@ -10,15 +11,13 @@ interface ClassDetailRouteProps {
   params: Promise<{ id: string }>;
 }
 
+const getPublicClass = cache(getClassById);
+
 export const generateMetadata = async ({ params }: ClassDetailRouteProps): Promise<Metadata> => {
   const { id } = await params;
 
-  if (!hasSupabaseConfig) {
-    return buildMetadata(seoData.classes);
-  }
-
   try {
-    const classData = await getClassById(id);
+    const classData = await getPublicClass(id);
     if (classData) {
       return buildMetadata(generateClassSEO(classData.name, classData.description, id));
     }
@@ -31,7 +30,9 @@ export const generateMetadata = async ({ params }: ClassDetailRouteProps): Promi
 
 const ClassDetailRoute = async ({ params }: ClassDetailRouteProps) => {
   const { id } = await params;
-  const [course, schedules] = await Promise.all([getClassById(id), getSchedulesByClassId(id)]);
+  const course = await getPublicClass(id);
+  if (!course) notFound();
+  const schedules = await getSchedulesByClassId(id);
 
   return <ClassDetailScreen course={course} schedules={schedules} />;
 };

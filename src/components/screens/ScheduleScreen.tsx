@@ -13,20 +13,14 @@ import ScheduleCalendarView from '@/components/schedule/ScheduleCalendarView';
 import PersonalSchedulePanel from '@/components/schedule/PersonalSchedulePanel';
 import { CalendarValue, ViewType } from '@/components/schedule/scheduleTypes';
 import { filterSchedules } from '@/components/schedule/scheduleUtils';
-import { Schedule } from '@/types';
+import { useAuth } from '@/contexts/AuthContext';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  useAvailableScheduleDates,
-  usePersonalSchedules,
-  useSchedulesByDate,
-} from '@/hooks/useSchedules';
+import { useAvailableScheduleDates, useSchedulesByDate } from '@/hooks/useSchedules';
 
 const ScheduleScreen = () => {
   const [selectedDate, setSelectedDate] = useState('');
-  const [personalSchedules, setPersonalSchedules] = useState<Schedule[]>([]);
-  const [showPersonalSchedules, setShowPersonalSchedules] = useState(false);
-  const [phoneSubmitted, setPhoneSubmitted] = useState(false);
+  const { user } = useAuth();
   const [calendarValue, setCalendarValue] = useState<CalendarValue>(null);
   const [viewType, setViewType] = useState<ViewType>('table');
   const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -46,13 +40,13 @@ const ScheduleScreen = () => {
     error: schedulesError,
   } = useSchedulesByDate(selectedDate);
 
-  const personalSchedulesMutation = usePersonalSchedules();
-
   useEffect(() => {
     if (availableDates.length > 0 && !selectedDate) {
       const firstDate = availableDates[0];
       setSelectedDate(firstDate);
-      setCalendarValue(parseISO(firstDate));
+      const calendarDate = parseISO(firstDate);
+      setCalendarValue(calendarDate);
+      setCurrentMonth(calendarDate);
     }
   }, [availableDates, selectedDate]);
 
@@ -68,14 +62,13 @@ const ScheduleScreen = () => {
 
   const hasActiveFilters = searchKeyword !== '' || filterTutor !== 'all';
   const loading = datesLoading || (selectedDate ? schedulesLoading : datesLoading);
-  const error =
-    datesError?.message ||
-    schedulesError?.message ||
-    personalSchedulesMutation.error?.message ||
-    null;
+  const error = datesError || schedulesError;
 
   const handleDateChange = useCallback((date: string) => {
     setSelectedDate(date);
+    const calendarDate = parseISO(date);
+    setCalendarValue(calendarDate);
+    setCurrentMonth(calendarDate);
   }, []);
 
   const handleCalendarChange = useCallback((value: CalendarValue) => {
@@ -85,33 +78,8 @@ const ScheduleScreen = () => {
     }
   }, []);
 
-  const handlePhoneSubmit = useCallback(
-    async (phone: string) => {
-      const personalSchedulesData = await personalSchedulesMutation.mutateAsync(phone);
-      setPersonalSchedules(personalSchedulesData);
-      setShowPersonalSchedules(true);
-      setPhoneSubmitted(true);
-    },
-    [personalSchedulesMutation]
-  );
-
-  const resetPersonalSchedules = useCallback(() => {
-    setShowPersonalSchedules(false);
-    setPersonalSchedules([]);
-    setPhoneSubmitted(false);
-    personalSchedulesMutation.reset();
-  }, [personalSchedulesMutation]);
-
   const toggleView = useCallback((type: ViewType) => {
     setViewType(type);
-  }, []);
-
-  const navigateMonth = useCallback((direction: 'prev' | 'next') => {
-    setCurrentMonth(prev => {
-      const newMonth = new Date(prev);
-      newMonth.setMonth(newMonth.getMonth() + (direction === 'prev' ? -1 : 1));
-      return newMonth;
-    });
   }, []);
 
   const clearFilters = useCallback(() => {
@@ -127,7 +95,7 @@ const ScheduleScreen = () => {
     setShowCalendarEvents(prev => !prev);
   }, []);
 
-  if (loading && !phoneSubmitted) {
+  if (loading) {
     return (
       <Layout>
         <section className="bg-muted py-16">
@@ -179,7 +147,9 @@ const ScheduleScreen = () => {
       <div className="container-custom py-12">
         {error && (
           <Alert variant="destructive" className="mb-6">
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>
+              Không thể tải lịch học lúc này. Vui lòng thử lại sau.
+            </AlertDescription>
           </Alert>
         )}
 
@@ -224,7 +194,6 @@ const ScheduleScreen = () => {
                 showCalendarEvents={showCalendarEvents}
                 hasActiveFilters={hasActiveFilters}
                 onCalendarChange={handleCalendarChange}
-                onMonthChange={navigateMonth}
                 onActiveStartDateChange={handleActiveStartDateChange}
                 onToggleCalendarEvents={toggleCalendarEvents}
                 onClearFilters={clearFilters}
@@ -232,13 +201,7 @@ const ScheduleScreen = () => {
             )}
           </div>
 
-          <PersonalSchedulePanel
-            loading={personalSchedulesMutation.isPending}
-            showPersonalSchedules={showPersonalSchedules}
-            personalSchedules={personalSchedules}
-            onPhoneSubmit={handlePhoneSubmit}
-            onReset={resetPersonalSchedules}
-          />
+          <PersonalSchedulePanel key={user?.uid ?? 'guest'} canLookup={user?.isActive === true} />
         </div>
       </div>
       <Chatbot />

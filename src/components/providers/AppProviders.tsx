@@ -8,7 +8,7 @@ import AnalyticsTracker from '@/components/shared/AnalyticsTracker';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import ThemeInitializer from '@/components/providers/ThemeInitializer';
-import NotificationInitializer from '@/components/providers/NotificationInitializer';
+
 interface AppProvidersProps {
   children: React.ReactNode;
 }
@@ -18,7 +18,6 @@ const AppProviders = ({ children }: AppProvidersProps) => (
     <QueryProvider>
       <NuqsAdapter>
         <ThemeInitializer />
-        <NotificationInitializer />
         <AuthProvider>
           <Suspense fallback={null}>
             <AnalyticsTracker />

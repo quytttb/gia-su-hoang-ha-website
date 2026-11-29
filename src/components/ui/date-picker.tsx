@@ -68,6 +68,7 @@ const DatePicker = ({
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="single"
+          locale={vi}
           selected={selectedDate}
           onSelect={date => {
             onChange(formatDateValue(date));

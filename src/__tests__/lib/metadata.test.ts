@@ -16,6 +16,6 @@ describe('buildMetadata', () => {
     expect(metadata.keywords).toEqual(['gia sư', 'thanh hóa']);
     expect(metadata.alternates?.canonical).toBe('https://giasuhoangha.com/');
     expect(metadata.openGraph?.images).toEqual(['https://giasuhoangha.com/og-image.jpg']);
-    expect(metadata.twitter?.card).toBe('summary_large_image');
+    expect(metadata.twitter).toMatchObject({ card: 'summary_large_image' });
   });
 });

@@ -1,4 +1,3 @@
-import { DayPicker } from 'react-day-picker';
 import { vi } from 'date-fns/locale';
 import { format, parseISO } from 'date-fns';
 import { Schedule } from '../../types';
@@ -6,8 +5,8 @@ import { formatDate } from '../../utils/helpers';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { Calendar, CalendarDayButton } from '@/components/ui/calendar';
 import { CalendarValue } from './scheduleTypes';
-import 'react-day-picker/style.css';
 
 interface ScheduleCalendarViewProps {
   calendarValue: CalendarValue;
@@ -19,7 +18,6 @@ interface ScheduleCalendarViewProps {
   showCalendarEvents: boolean;
   hasActiveFilters: boolean;
   onCalendarChange: (value: CalendarValue) => void;
-  onMonthChange: (direction: 'prev' | 'next') => void;
   onActiveStartDateChange: (date: Date) => void;
   onToggleCalendarEvents: () => void;
   onClearFilters: () => void;
@@ -35,7 +33,6 @@ const ScheduleCalendarView = ({
   showCalendarEvents,
   hasActiveFilters,
   onCalendarChange,
-  onMonthChange,
   onActiveStartDateChange,
   onToggleCalendarEvents,
   onClearFilters,
@@ -53,31 +50,8 @@ const ScheduleCalendarView = ({
     <Card className="shadow-md">
       <CardContent className="p-6">
         <div className="mb-6">
-          <div className="flex justify-between items-center mb-4">
+          <div className="mb-4">
             <p className="text-muted-foreground">Chọn ngày trên lịch để xem chi tiết:</p>
-            <div className="flex items-center space-x-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                onClick={() => onMonthChange('prev')}
-                aria-label="Tháng trước"
-              >
-                ←
-              </Button>
-              <span className="font-medium text-foreground px-2">
-                {format(currentMonth, 'MM/yyyy')}
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                onClick={() => onMonthChange('next')}
-                aria-label="Tháng sau"
-              >
-                →
-              </Button>
-            </div>
           </div>
           <div className="mb-4">
             <Button
@@ -90,7 +64,7 @@ const ScheduleCalendarView = ({
             </Button>
           </div>
           <div className="calendar-container flex justify-center">
-            <DayPicker
+            <Calendar
               mode="single"
               selected={selected}
               onSelect={date => onCalendarChange(date ?? null)}
@@ -103,20 +77,18 @@ const ScheduleCalendarView = ({
               }}
               components={{
                 DayButton: props => {
-                  const { day, modifiers, ...buttonProps } = props;
-                  void modifiers;
-                  const events = getEventsForDate(day.date);
+                  const events = getEventsForDate(props.day.date);
                   return (
-                    <button {...buttonProps} type="button">
-                      <span>{day.date.getDate()}</span>
+                    <CalendarDayButton {...props}>
+                      <span>{props.day.date.getDate()}</span>
                       {showCalendarEvents && events.length > 0 && (
-                        <span className="block text-xs mt-0.5">
+                        <span className="mt-0.5 block text-xs">
                           <Badge className="text-[10px] leading-tight px-1 py-0">
                             {events.length} lịch
                           </Badge>
                         </span>
                       )}
-                    </button>
+                    </CalendarDayButton>
                   );
                 },
               }}

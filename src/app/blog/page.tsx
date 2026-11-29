@@ -3,6 +3,8 @@ import BlogScreen from '@/components/screens/BlogScreen';
 import { buildMetadata } from '@/lib/metadata';
 import { listPosts } from '@/data/blog';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = buildMetadata({
   title: 'Blog Giáo Dục - Trung tâm Gia Sư Hoàng Hà',
   description:

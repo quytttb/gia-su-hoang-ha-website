@@ -9,10 +9,8 @@ import { Class } from '../../types';
 interface ClassStats {
   totalClasses: number;
   activeClasses: number;
-  totalStudents: number;
   averagePrice: number;
   popularSubjects: { subject: string; count: number }[];
-  recentEnrollments: number;
 }
 
 const computeClassStats = (classes: Class[]): ClassStats => {
@@ -31,16 +29,11 @@ const computeClassStats = (classes: Class[]): ClassStats => {
     .sort((a, b) => b.count - a.count)
     .slice(0, 5);
 
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
   return {
     totalClasses: classes.length,
     activeClasses: activeClasses.length,
-    totalStudents: 0,
     averagePrice,
     popularSubjects,
-    recentEnrollments: 0,
   };
 };
 
@@ -103,7 +96,7 @@ const ClassesStats = () => {
 
         {stats && (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
               <div className="bg-primary/10 p-4 rounded-lg">
                 <div className="text-2xl font-bold text-primary">{stats.totalClasses}</div>
                 <div className="text-sm text-muted-foreground">Tổng lớp học</div>
@@ -114,11 +107,6 @@ const ClassesStats = () => {
                 <div className="text-sm text-muted-foreground">Đang hoạt động</div>
               </div>
 
-              <div className="bg-muted p-4 rounded-lg">
-                <div className="text-2xl font-bold text-foreground">{stats.totalStudents}</div>
-                <div className="text-sm text-muted-foreground">Tổng học viên</div>
-              </div>
-
               <div className="bg-accent/20 p-4 rounded-lg">
                 <div className="text-2xl font-bold text-accent-foreground">
                   {new Intl.NumberFormat('vi-VN').format(Math.round(stats.averagePrice))}đ
@@ -127,40 +115,28 @@ const ClassesStats = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <h3 className="text-lg font-semibold text-foreground mb-3">Môn học phổ biến</h3>
-                <div className="space-y-2">
-                  {stats.popularSubjects.length === 0 && (
-                    <p className="text-sm text-muted-foreground">Chưa có dữ liệu</p>
-                  )}
-                  {stats.popularSubjects.slice(0, 5).map(subject => (
-                    <div key={subject.subject} className="flex items-center justify-between">
-                      <span className="text-muted-foreground">{subject.subject}</span>
-                      <div className="flex items-center">
-                        <Progress
-                          value={
-                            stats.popularSubjects[0]?.count
-                              ? (subject.count / stats.popularSubjects[0].count) * 100
-                              : 0
-                          }
-                          className="w-20 h-2 mr-2"
-                        />
-                        <span className="text-sm text-muted-foreground">{subject.count}</span>
-                      </div>
+            <div>
+              <h3 className="text-lg font-semibold text-foreground mb-3">Môn học phổ biến</h3>
+              <div className="space-y-2">
+                {stats.popularSubjects.length === 0 && (
+                  <p className="text-sm text-muted-foreground">Chưa có dữ liệu</p>
+                )}
+                {stats.popularSubjects.slice(0, 5).map(subject => (
+                  <div key={subject.subject} className="flex items-center justify-between">
+                    <span className="text-muted-foreground">{subject.subject}</span>
+                    <div className="flex items-center">
+                      <Progress
+                        value={
+                          stats.popularSubjects[0]?.count
+                            ? (subject.count / stats.popularSubjects[0].count) * 100
+                            : 0
+                        }
+                        className="w-20 h-2 mr-2"
+                      />
+                      <span className="text-sm text-muted-foreground">{subject.count}</span>
                     </div>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <h3 className="text-lg font-semibold text-foreground mb-3">Hoạt động gần đây</h3>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between p-3 bg-muted dark:bg-muted rounded">
-                    <span className="text-muted-foreground">Đăng ký mới (30 ngày)</span>
-                    <span className="font-semibold text-primary">{stats.recentEnrollments}</span>
                   </div>
-                </div>
+                ))}
               </div>
             </div>
           </>

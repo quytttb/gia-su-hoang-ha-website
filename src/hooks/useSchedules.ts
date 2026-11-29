@@ -2,8 +2,8 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import {
   getAllSchedules,
   getAvailableScheduleDates,
+  getMySchedules,
   getSchedulesByDate,
-  getSchedulesByPhone,
 } from '@/data/schedules';
 import { queryKeys } from '@/lib/queryKeys';
 
@@ -31,7 +31,7 @@ export const useSchedulesByDate = (date: string) =>
 
 export const usePersonalSchedules = () =>
   useMutation({
-    mutationFn: (phone: string) => getSchedulesByPhone(phone),
+    mutationFn: () => getMySchedules(),
   });
 
 export const useClassSchedules = (classId: string) =>

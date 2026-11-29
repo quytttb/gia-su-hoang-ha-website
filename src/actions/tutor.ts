@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import type { Prisma, Tutor } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import type { ActionResult } from './types';
+import { requirePanelUser } from '@/lib/auth/server';
 
 export type CreateTutorInput = {
   name: string;
@@ -26,6 +27,7 @@ export type CreateTutorInput = {
 export type UpdateTutorInput = Partial<CreateTutorInput>;
 
 export async function createTutor(input: CreateTutorInput): Promise<ActionResult<Tutor>> {
+  await requirePanelUser();
   try {
     const tutor = await prisma.tutor.create({
       data: {
@@ -64,6 +66,7 @@ export async function updateTutor(
   id: string,
   input: UpdateTutorInput
 ): Promise<ActionResult<Tutor>> {
+  await requirePanelUser();
   try {
     const data: Prisma.TutorUpdateInput = { ...input };
 
@@ -94,6 +97,7 @@ export async function updateTutor(
 }
 
 export async function deleteTutor(id: string): Promise<ActionResult> {
+  await requirePanelUser();
   try {
     await prisma.tutor.delete({ where: { id } });
 

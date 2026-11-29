@@ -3,9 +3,11 @@
 import { randomUUID } from 'crypto';
 import { createServiceClient } from '@/lib/supabase/server';
 import type { ActionResult } from './types';
+import { requirePanelUser } from '@/lib/auth/server';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'] as const;
+const ALLOWED_BUCKETS = ['banners', 'tutors', 'blog-covers', 'gallery'] as const;
 
 export type UploadBucket = 'banners' | 'tutors' | 'blog-covers' | 'gallery';
 
@@ -53,7 +55,11 @@ export async function uploadFile(
   formData: FormData,
   bucket: UploadBucket
 ): Promise<ActionResult<UploadResult>> {
+  await requirePanelUser();
   try {
+    if (!ALLOWED_BUCKETS.includes(bucket)) {
+      return { success: false, error: 'Vị trí upload không hợp lệ' };
+    }
     if (!isSupabaseConfigured()) {
       return { success: false, error: 'Supabase chưa được cấu hình' };
     }
@@ -78,7 +84,7 @@ export async function uploadFile(
     });
 
     if (error) {
-      return { success: false, error: error.message };
+      return { success: false, error: 'Không thể upload file' };
     }
 
     const { data: publicUrlData } = supabase.storage.from(bucket).getPublicUrl(data.path);
@@ -91,10 +97,10 @@ export async function uploadFile(
       },
     };
   } catch (error) {
-    console.error('uploadFile:', error);
+    console.error('uploadFile:', error instanceof Error ? error.name : 'Error');
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Không thể upload file',
+      error: 'Không thể upload file',
     };
   }
 }

@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma';
 import type { Tutor } from '@/types';
+import { requirePanelUser } from '@/lib/auth/server';
 
 type TutorRecord = Awaited<ReturnType<typeof prisma.tutor.findMany>>[number];
 
@@ -16,6 +17,7 @@ function toTutor(record: TutorRecord): Tutor {
 }
 
 export async function getAllTutors(): Promise<Tutor[]> {
+  await requirePanelUser();
   try {
     const records = await prisma.tutor.findMany({
       orderBy: { name: 'asc' },
@@ -42,7 +44,7 @@ export async function getActiveTutors(): Promise<Tutor[]> {
 
 export async function getTutorById(id: string): Promise<Tutor | null> {
   try {
-    const record = await prisma.tutor.findUnique({ where: { id } });
+    const record = await prisma.tutor.findFirst({ where: { id, isActive: true } });
     if (!record) return null;
     return toTutor(record);
   } catch (error) {
