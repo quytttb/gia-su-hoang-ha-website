@@ -65,7 +65,14 @@ const RegisterScreen: React.FC = () => {
       await signOut().catch(() => {});
       setSucceeded(true);
     } catch (err: unknown) {
-      if (!(err instanceof Error)) setLocalError('Đăng ký thất bại');
+      const message = err instanceof Error ? err.message : '';
+      if (/status 500|internal server/i.test(message)) {
+        setLocalError(
+          'Hệ thống đăng ký đang gặp sự cố tạm thời. Nếu bạn vừa nhận được email xác minh, hãy kiểm tra hộp thư và nhấn liên kết để kích hoạt tài khoản; sau đó đăng nhập lại. Nếu chưa nhận được email, vui lòng thử lại sau ít phút.'
+        );
+      } else if (!(err instanceof Error)) {
+        setLocalError('Đăng ký thất bại. Vui lòng thử lại.');
+      }
     } finally {
       setIsLoading(false);
     }
