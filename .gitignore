@@ -55,3 +55,6 @@ serviceAccountKey.json
 
 # Local migration exports at repo root (images already in Supabase Storage)
 /data/
+
+# Sensitive local credentials (never commit)
+docs/DEV_CREDENTIALS.md
