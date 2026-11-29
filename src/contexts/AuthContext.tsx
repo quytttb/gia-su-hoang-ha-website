@@ -134,12 +134,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
 
       setState(prev => ({ ...prev, error: null }));
-      await AuthService.updateProfile(state.user.uid, updates);
+      const allowedUpdates: Partial<Pick<User, 'name' | 'phone' | 'avatar'>> = {};
+      if (updates.name !== undefined) allowedUpdates.name = updates.name;
+      if (updates.phone !== undefined) allowedUpdates.phone = updates.phone;
+      if (updates.avatar !== undefined) allowedUpdates.avatar = updates.avatar;
+      await AuthService.updateProfile(allowedUpdates);
 
       // Update local state
       setState(prev => ({
         ...prev,
-        user: prev.user ? { ...prev.user, ...updates } : null,
+        user: prev.user ? { ...prev.user, ...allowedUpdates } : null,
       }));
     } catch (error: any) {
       setState(prev => ({

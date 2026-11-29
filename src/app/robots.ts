@@ -5,7 +5,8 @@ const robots = (): MetadataRoute.Robots => ({
     {
       userAgent: '*',
       allow: '/',
-      disallow: ['/panel', '/login'],
+      disallow: ['/admin', '/panel', '/login', '/api/', '/*.json$', '/src/'],
+      crawlDelay: 1,
     },
   ],
   sitemap: 'https://giasuhoangha.com/sitemap.xml',

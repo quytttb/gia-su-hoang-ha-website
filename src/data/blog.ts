@@ -3,6 +3,8 @@
 import { prisma } from '@/lib/prisma';
 import type { BlogCategory, BlogPost } from '@/types';
 import { blogCategories } from '@/constants/blogData';
+import { requirePanelUser } from '@/lib/auth/server';
+import { sanitizeBlogHtml } from '@/lib/blog/sanitize';
 
 type BlogPostRecord = Awaited<ReturnType<typeof prisma.blogPost.findMany>>[number];
 
@@ -10,9 +12,29 @@ export interface ListPostsOptions {
   pageSize?: number;
   categoryId?: string;
   tag?: string;
-  status?: 'draft' | 'published' | 'archived';
+  /** @deprecated Public reads are always published. Kept for sitemap compatibility. */
+  status?: 'published';
   sort?: 'latest' | 'popular';
   cursor?: string;
+}
+
+export interface ListAdminPostsOptions extends Omit<ListPostsOptions, 'status'> {
+  status?: 'all' | 'draft' | 'published' | 'archived';
+  search?: string;
+}
+
+export type AdminBlogPost = Omit<BlogPost, 'publishedAt'> & {
+  publishedAt?: string;
+  contentMarkdown: string;
+};
+
+const MIN_PAGE_SIZE = 1;
+const MAX_PUBLIC_PAGE_SIZE = 200;
+const MAX_ADMIN_PAGE_SIZE = 100;
+
+function boundPageSize(value: number | undefined, maximum: number): number {
+  if (!Number.isFinite(value)) return 10;
+  return Math.min(maximum, Math.max(MIN_PAGE_SIZE, Math.trunc(value ?? 10)));
 }
 
 const DEFAULT_CATEGORY: BlogCategory = {
@@ -38,14 +60,13 @@ function parseSeo(value: unknown): BlogPost['seo'] {
   };
 }
 
-function toBlogPost(record: BlogPostRecord): BlogPost & { contentMarkdown?: string } {
+function toBlogPost(record: BlogPostRecord): BlogPost {
   return {
     id: record.id,
     slug: record.slug,
     title: record.title,
     subtitle: record.subtitle ?? undefined,
-    content: record.contentHtml,
-    contentMarkdown: record.contentMarkdown,
+    content: sanitizeBlogHtml(record.contentHtml),
     excerpt: record.excerpt,
     author: record.authorName,
     publishedAt: record.publishedAt?.toISOString() ?? record.createdAt.toISOString(),
@@ -61,66 +82,89 @@ function toBlogPost(record: BlogPostRecord): BlogPost & { contentMarkdown?: stri
   };
 }
 
+function toAdminBlogPost(record: BlogPostRecord): AdminBlogPost {
+  return {
+    ...toBlogPost(record),
+    publishedAt: record.publishedAt?.toISOString(),
+    contentMarkdown: record.contentMarkdown,
+  };
+}
+
 export async function listPosts(
   options: ListPostsOptions = {}
 ): Promise<{ posts: BlogPost[]; cursor: string | null }> {
-  try {
-    const pageSize = options.pageSize ?? 10;
-    const status = options.status ?? 'published';
+  const pageSize = boundPageSize(options.pageSize, MAX_PUBLIC_PAGE_SIZE);
 
-    const records = await prisma.blogPost.findMany({
-      where: {
-        status,
-        ...(options.categoryId ? { categoryId: options.categoryId } : {}),
-        ...(options.tag ? { tags: { has: options.tag } } : {}),
-      },
-      orderBy:
-        options.sort === 'popular'
-          ? [{ viewCount: 'desc' }, { publishedAt: 'desc' }]
-          : [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
-      take: pageSize + 1,
-      ...(options.cursor
+  const records = await prisma.blogPost.findMany({
+    where: {
+      status: 'published',
+      ...(options.categoryId ? { categoryId: options.categoryId } : {}),
+      ...(options.tag ? { tags: { has: options.tag } } : {}),
+    },
+    orderBy:
+      options.sort === 'popular'
+        ? [{ viewCount: 'desc' }, { publishedAt: 'desc' }]
+        : [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+    take: pageSize + 1,
+    ...(options.cursor
+      ? {
+          cursor: { id: options.cursor },
+          skip: 1,
+        }
+      : {}),
+  });
+
+  const hasMore = records.length > pageSize;
+  const page = hasMore ? records.slice(0, pageSize) : records;
+  const cursor = hasMore ? (page[page.length - 1]?.id ?? null) : null;
+
+  return { posts: page.map(toBlogPost), cursor };
+}
+
+export async function listAdminPosts(
+  options: ListAdminPostsOptions = {}
+): Promise<{ posts: AdminBlogPost[]; cursor: string | null }> {
+  await requirePanelUser();
+  const pageSize = boundPageSize(options.pageSize, MAX_ADMIN_PAGE_SIZE);
+  const search = options.search?.trim();
+  const records = await prisma.blogPost.findMany({
+    where: {
+      ...(options.status && options.status !== 'all' ? { status: options.status } : {}),
+      ...(options.categoryId ? { categoryId: options.categoryId } : {}),
+      ...(options.tag ? { tags: { has: options.tag } } : {}),
+      ...(search
         ? {
-            cursor: { id: options.cursor },
-            skip: 1,
+            OR: [
+              { title: { contains: search, mode: 'insensitive' } },
+              { tags: { has: search.toLowerCase() } },
+            ],
           }
         : {}),
-    });
-
-    const hasMore = records.length > pageSize;
-    const page = hasMore ? records.slice(0, pageSize) : records;
-    const cursor = hasMore ? (page[page.length - 1]?.id ?? null) : null;
-
-    return {
-      posts: page.map(toBlogPost),
-      cursor,
-    };
-  } catch (error) {
-    console.error('Error listing blog posts:', error);
-    return { posts: [], cursor: null };
-  }
+    },
+    orderBy:
+      options.sort === 'popular'
+        ? [{ viewCount: 'desc' }, { publishedAt: 'desc' }]
+        : [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+    take: pageSize + 1,
+    ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
+  });
+  const hasMore = records.length > pageSize;
+  const page = hasMore ? records.slice(0, pageSize) : records;
+  return {
+    posts: page.map(toAdminBlogPost),
+    cursor: hasMore ? (page[page.length - 1]?.id ?? null) : null,
+  };
 }
 
 export async function getPostBySlug(slug: string): Promise<BlogPost | null> {
-  try {
-    const record = await prisma.blogPost.findUnique({ where: { slug } });
-    if (!record || record.status !== 'published') return null;
-    return toBlogPost(record);
-  } catch (error) {
-    console.error('Error fetching blog post by slug:', error);
-    return null;
-  }
+  const record = await prisma.blogPost.findFirst({ where: { slug, status: 'published' } });
+  return record ? toBlogPost(record) : null;
 }
 
-export async function getPostById(id: string): Promise<BlogPost | null> {
-  try {
-    const record = await prisma.blogPost.findUnique({ where: { id } });
-    if (!record) return null;
-    return toBlogPost(record);
-  } catch (error) {
-    console.error('Error fetching blog post by id:', error);
-    return null;
-  }
+export async function getAdminPostById(id: string): Promise<AdminBlogPost | null> {
+  await requirePanelUser();
+  const record = await prisma.blogPost.findUnique({ where: { id } });
+  return record ? toAdminBlogPost(record) : null;
 }
 
 export async function getRelatedPosts(
@@ -128,31 +172,26 @@ export async function getRelatedPosts(
   categoryId?: string,
   tags?: string[]
 ): Promise<{ relatedPosts: BlogPost[]; latestPosts: BlogPost[] }> {
-  try {
-    const latest = await prisma.blogPost.findMany({
-      where: { status: 'published', id: { not: postId } },
-      orderBy: [{ publishedAt: 'desc' }],
-      take: 6,
-    });
+  const latest = await prisma.blogPost.findMany({
+    where: { status: 'published', id: { not: postId } },
+    orderBy: [{ publishedAt: 'desc' }],
+    take: 6,
+  });
 
-    const relatedWhere = {
-      status: 'published' as const,
-      id: { not: postId },
-      ...(categoryId ? { categoryId } : tags?.length ? { tags: { hasSome: tags } } : {}),
-    };
+  const relatedWhere = {
+    status: 'published' as const,
+    id: { not: postId },
+    ...(categoryId ? { categoryId } : tags?.length ? { tags: { hasSome: tags } } : {}),
+  };
 
-    const related = await prisma.blogPost.findMany({
-      where: relatedWhere,
-      orderBy: [{ publishedAt: 'desc' }],
-      take: 4,
-    });
+  const related = await prisma.blogPost.findMany({
+    where: relatedWhere,
+    orderBy: [{ publishedAt: 'desc' }],
+    take: 4,
+  });
 
-    return {
-      relatedPosts: related.map(toBlogPost),
-      latestPosts: latest.map(toBlogPost),
-    };
-  } catch (error) {
-    console.error('Error fetching related posts:', error);
-    return { relatedPosts: [], latestPosts: [] };
-  }
+  return {
+    relatedPosts: related.map(toBlogPost),
+    latestPosts: latest.map(toBlogPost),
+  };
 }

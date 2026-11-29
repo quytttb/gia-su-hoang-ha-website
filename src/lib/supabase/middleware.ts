@@ -23,6 +23,27 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  await supabase.auth.getUser();
+  const { data } = await supabase.auth.getUser();
+
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    if (request.nextUrl.pathname.startsWith('/panel') && !data.user) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = '/login';
+      loginUrl.search = '';
+      loginUrl.searchParams.set('from', `${request.nextUrl.pathname}${request.nextUrl.search}`);
+      const redirect = NextResponse.redirect(loginUrl);
+      supabaseResponse.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie));
+      return redirect;
+    }
+
+    if (request.nextUrl.pathname === '/login' && data.user) {
+      const panelUrl = request.nextUrl.clone();
+      panelUrl.pathname = '/panel';
+      panelUrl.search = '';
+      const redirect = NextResponse.redirect(panelUrl);
+      supabaseResponse.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie));
+      return redirect;
+    }
+  }
   return supabaseResponse;
 }

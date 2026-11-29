@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { generateBlogSEO, generateClassSEO, updateSEO } from '@/utils/seo';
+import { generateBlogSEO, generateClassSEO, serializeJsonLd, updateSEO } from '@/utils/seo';
 
 describe('seo utilities', () => {
   beforeEach(() => {
@@ -40,5 +40,12 @@ describe('seo utilities', () => {
 
     expect(seo.canonical).toBe('https://giasuhoangha.com/blog/meo-hoc-tap');
     expect(seo.ogTitle).toBe('Mẹo học tập');
+  });
+
+  it('encodes angle brackets in JSON-LD while preserving the original text', () => {
+    const data = { title: 'Bài học: 2 < 3' };
+    const json = serializeJsonLd(data);
+    expect(json).not.toContain('<');
+    expect(JSON.parse(json)).toEqual(data);
   });
 });

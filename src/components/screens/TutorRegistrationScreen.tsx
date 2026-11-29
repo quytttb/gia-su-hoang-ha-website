@@ -4,9 +4,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { toast } from 'sonner';
 import Layout from '@/components/layout/Layout';
 import Chatbot from '@/components/shared/Chatbot';
-import { defaultRateLimiter, getClientIdentifier } from '@/utils/security';
 import { createRegistration } from '@/actions/registration';
 import confetti from 'canvas-confetti';
 import TutorRegistrationForm from '@/components/tutor-registration/TutorRegistrationForm';
@@ -33,7 +33,9 @@ const tutorInfo: Record<'teacher' | 'student', TutorTypeInfo> = {
 const TutorRegistrationScreen = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const tutorType = (searchParams?.get('type') as 'teacher' | 'student' | null) ?? null;
+  const requestedType = searchParams.get('type');
+  const tutorType =
+    requestedType === 'teacher' || requestedType === 'student' ? requestedType : null;
 
   const [submitting, setSubmitting] = useState(false);
   const [pendingData, setPendingData] = useState<TutorRegistrationFormValues | null>(null);
@@ -49,46 +51,25 @@ const TutorRegistrationScreen = () => {
   };
 
   const handleConfirmSubmit = async () => {
-    if (!currentTutorInfo || !tutorType || !pendingData) return;
-
-    const clientId = getClientIdentifier();
-    if (!defaultRateLimiter.isAllowed(clientId)) {
-      const remaining = defaultRateLimiter.getRemainingRequests(clientId);
-      alert(`Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau. Còn lại: ${remaining} yêu cầu.`);
-      return;
-    }
+    if (!currentTutorInfo || !tutorType || !pendingData || submitting) return;
 
     try {
       setSubmitting(true);
       setShowConfirmDialog(false);
 
-      const registrationData = {
-        type: tutorType === 'teacher' ? ('tutor_teacher' as const) : ('tutor_student' as const),
-        tutorType,
-        tutorCriteria: pendingData.tutorCriteria,
-        studentName: pendingData.name,
-        studentPhone: pendingData.parentPhone,
-        studentSchool: pendingData.school,
-        parentName: pendingData.parentName,
-        parentPhone: pendingData.parentPhone,
-        parentAddress: pendingData.parentAddress,
-        preferredSchedule: '',
-        notes: pendingData.academicDescription || '',
-        registrationDate: new Date().toISOString(),
-        status: 'pending' as const,
-      };
-
-      const createResult = await createRegistration(registrationData);
+      const createResult = await createRegistration({
+        ...pendingData,
+        type: tutorType === 'teacher' ? 'tutor_teacher' : 'tutor_student',
+      });
       if (!createResult.success) {
-        alert(`Có lỗi xảy ra khi đăng ký: ${createResult.error ?? 'Lỗi không xác định'}`);
+        toast.error(createResult.error ?? 'Không thể gửi đăng ký');
         return;
       }
 
-      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+      setPendingData(null);
       setShowSuccessDialog(true);
-    } catch (error) {
-      console.error('Error submitting tutor search request:', error);
-      alert('Đã có lỗi xảy ra. Vui lòng thử lại sau hoặc liên hệ trực tiếp qua Zalo.');
+    } catch {
+      toast.error('Không thể gửi đăng ký. Vui lòng thử lại hoặc liên hệ qua Zalo.');
     } finally {
       setSubmitting(false);
     }

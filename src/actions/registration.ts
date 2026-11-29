@@ -2,186 +2,168 @@
 
 import { randomUUID } from 'crypto';
 import { revalidatePath } from 'next/cache';
-import type { Registration, RegistrationStatus, RegistrationType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { requirePanelUser } from '@/lib/auth/server';
+import {
+  assertLeadRateLimit,
+  getRequestIpHash,
+  leadWindows,
+  withLeadTransaction,
+} from '@/lib/lead-intake';
+import {
+  registrationRequestSchema,
+  type CreateRegistrationInput,
+} from '@/lib/validations/registration-request';
 import type { ActionResult } from './types';
 
-export type CreateRegistrationInput = {
-  userId?: string;
-  type?: RegistrationType;
-  classId?: string;
+type RegistrationReceipt = {
+  isNew: boolean;
   className?: string;
   classSchedule?: string;
-  studentName: string;
-  studentPhone: string;
-  studentSchool: string;
-  parentName: string;
-  parentPhone: string;
-  parentAddress: string;
-  preferredSchedule?: string;
-  notes?: string;
-  tutorType?: string;
-  tutorCriteria?: string;
 };
 
 export async function createRegistration(
   input: CreateRegistrationInput
-): Promise<ActionResult<Registration>> {
-  try {
-    const type = input.type ?? 'class';
-
-    if (type === 'class' && input.classId) {
-      const course = await prisma.class.findUnique({ where: { id: input.classId } });
-      if (!course) {
-        return { success: false, error: 'Khóa học không tồn tại' };
-      }
-      if (!course.isActive) {
-        return { success: false, error: 'Khóa học không còn hoạt động' };
-      }
-
-      const registration = await prisma.registration.create({
-        data: {
-          id: randomUUID(),
-          userId: input.userId,
-          type,
-          classId: input.classId,
-          className: input.className ?? course.name,
-          classSchedule: input.classSchedule,
-          studentName: input.studentName,
-          studentPhone: input.studentPhone,
-          studentSchool: input.studentSchool,
-          parentName: input.parentName,
-          parentPhone: input.parentPhone,
-          parentAddress: input.parentAddress,
-          preferredSchedule: input.preferredSchedule ?? '',
-          notes: input.notes,
-          status: 'pending',
-          paymentStatus: 'pending',
-          totalAmount: course.price,
-          paidAmount: 0,
-        },
-      });
-
-      revalidatePath('/panel/registrations');
-      return { success: true, data: registration };
-    }
-
-    const registration = await prisma.registration.create({
-      data: {
-        id: randomUUID(),
-        userId: input.userId,
-        type,
-        classId: input.classId,
-        className: input.className,
-        classSchedule: input.classSchedule,
-        studentName: input.studentName,
-        studentPhone: input.studentPhone,
-        studentSchool: input.studentSchool,
-        parentName: input.parentName,
-        parentPhone: input.parentPhone,
-        parentAddress: input.parentAddress,
-        preferredSchedule: input.preferredSchedule ?? '',
-        notes: input.notes,
-        tutorType: input.tutorType,
-        tutorCriteria: input.tutorCriteria,
-        status: 'pending',
-      },
-    });
-
-    revalidatePath('/panel/registrations');
-    return { success: true, data: registration };
-  } catch (error) {
-    console.error('createRegistration:', error);
+): Promise<ActionResult<RegistrationReceipt>> {
+  const parsed = registrationRequestSchema.safeParse(input);
+  if (!parsed.success) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Không thể tạo đăng ký',
+      error: parsed.error.issues[0]?.message ?? 'Thông tin đăng ký không hợp lệ',
+    };
+  }
+  const request = parsed.data;
+
+  try {
+    const ipHash = await getRequestIpHash();
+
+    return await withLeadTransaction(async tx => {
+      const course =
+        request.type === 'class'
+          ? await tx.class.findFirst({
+              where: { id: request.classId, isActive: true },
+              select: { id: true, name: true, schedule: true, price: true },
+            })
+          : null;
+      if (request.type === 'class' && !course) {
+        return { success: false, error: 'Không tìm thấy lớp học đang hoạt động' };
+      }
+
+      const lead = {
+        type: request.type,
+        classId: course?.id ?? null,
+        studentName: request.name,
+        studentPhone: request.parentPhone,
+        studentSchool: request.school,
+        parentName: request.parentName,
+        parentPhone: request.parentPhone,
+        parentAddress: request.parentAddress,
+        notes: request.academicDescription || null,
+        tutorCriteria: request.type === 'class' ? null : request.tutorCriteria,
+      };
+      const { duplicateSince, limitSince, maxPerPhone, maxPerIp, maxGlobal } = leadWindows();
+      const publicCourse = { className: course?.name, classSchedule: course?.schedule };
+      const duplicate = await tx.registration.findFirst({
+        where: { ...lead, createdAt: { gte: duplicateSince } },
+        select: { id: true },
+      });
+      if (duplicate) return { success: true, data: { isNew: false, ...publicCourse } };
+
+      const limitError = await assertLeadRateLimit(tx, {
+        phone: request.parentPhone,
+        ipHash,
+        limitSince,
+        maxPerPhone,
+        maxPerIp,
+        maxGlobal,
+      });
+      if (limitError) return { success: false, error: limitError };
+
+      await tx.registration.create({
+        data: {
+          ...lead,
+          id: randomUUID(),
+          status: 'pending',
+          registrationDate: new Date(),
+          ipHash,
+          ...(course && {
+            className: course.name,
+            classSchedule: course.schedule,
+            preferredSchedule: course.schedule,
+            paymentStatus: 'pending',
+            totalAmount: course.price,
+            paidAmount: 0,
+          }),
+          ...(request.type !== 'class' && {
+            tutorType: request.type === 'tutor_teacher' ? 'teacher' : 'student',
+          }),
+        },
+        select: { id: true },
+      });
+      return { success: true, data: { isNew: true, ...publicCourse } };
+    });
+  } catch (error) {
+    console.error('Không thể lưu đăng ký:', error instanceof Error ? error.name : 'UnknownError');
+    return {
+      success: false,
+      error: 'Không thể lưu đăng ký. Vui lòng thử lại sau.',
     };
   }
 }
 
-export async function approveRegistration(
-  registrationId: string,
-  approvedById: string,
-  approvedByName?: string
-): Promise<ActionResult<Registration>> {
+export async function approveRegistration(registrationId: string): Promise<ActionResult> {
+  const actor = await requirePanelUser();
   try {
-    const registration = await prisma.registration.update({
-      where: { id: registrationId },
+    const { count } = await prisma.registration.updateMany({
+      where: { id: registrationId, status: 'pending' },
       data: {
         status: 'approved',
-        approvedById,
-        approvedByName: approvedByName ?? approvedById,
+        approvedById: actor.id,
+        approvedByName: actor.name,
         approvedAt: new Date(),
       },
     });
 
+    if (!count) return { success: false, error: 'Đăng ký này không còn chờ duyệt' };
     revalidatePath('/panel/registrations');
-    return { success: true, data: registration };
+    return { success: true };
   } catch (error) {
-    console.error('approveRegistration:', error);
+    console.error('approveRegistration:', error instanceof Error ? error.name : 'Error');
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Không thể duyệt đăng ký',
+      error: 'Không thể duyệt đăng ký',
     };
   }
 }
 
 export async function rejectRegistration(
   registrationId: string,
-  rejectionReason: string,
-  rejectedById: string
-): Promise<ActionResult<Registration>> {
+  rejectionReason: string
+): Promise<ActionResult> {
+  const actor = await requirePanelUser();
+  const reason = typeof rejectionReason === 'string' ? rejectionReason.trim() : '';
+  if (!reason || reason.length > 1000) {
+    return { success: false, error: 'Vui lòng nhập lý do từ chối (tối đa 1000 ký tự)' };
+  }
   try {
-    const registration = await prisma.registration.update({
-      where: { id: registrationId },
+    const { count } = await prisma.registration.updateMany({
+      where: { id: registrationId, status: 'pending' },
       data: {
         status: 'rejected',
-        rejectionReason,
-        approvedById: rejectedById,
+        rejectionReason: reason,
+        approvedById: actor.id,
+        approvedByName: actor.name,
       },
     });
 
+    if (!count) return { success: false, error: 'Đăng ký này không còn chờ duyệt' };
     revalidatePath('/panel/registrations');
-    return { success: true, data: registration };
+    return { success: true };
   } catch (error) {
-    console.error('rejectRegistration:', error);
+    console.error('rejectRegistration:', error instanceof Error ? error.name : 'Error');
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Không thể từ chối đăng ký',
-    };
-  }
-}
-
-export async function updateRegistrationStatus(
-  registrationId: string,
-  status: RegistrationStatus,
-  extra?: {
-    staffNotes?: string;
-    matchedTutorId?: string;
-    matchedTutorName?: string;
-    trialScheduledAt?: Date;
-    paymentStatus?: string;
-    paidAmount?: number;
-    rejectionReason?: string;
-  }
-): Promise<ActionResult<Registration>> {
-  try {
-    const registration = await prisma.registration.update({
-      where: { id: registrationId },
-      data: {
-        status,
-        ...extra,
-        ...(extra?.matchedTutorId ? { matchedAt: new Date() } : {}),
-      },
-    });
-
-    revalidatePath('/panel/registrations');
-    return { success: true, data: registration };
-  } catch (error) {
-    console.error('updateRegistrationStatus:', error);
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Không thể cập nhật trạng thái đăng ký',
+      error: 'Không thể từ chối đăng ký',
     };
   }
 }

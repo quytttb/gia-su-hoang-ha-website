@@ -11,6 +11,11 @@ export interface SEOData {
   canonical?: string;
 }
 
+/** Encode JSON-LD for an HTML script element without introducing markup. */
+export function serializeJsonLd(data: Record<string, unknown>): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
 /**
  * Update document meta tags dynamically
  */

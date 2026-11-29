@@ -1,10 +1,5 @@
 import { createClient } from '@/lib/supabase/client';
-import {
-  getUserProfile,
-  syncUserOnLogin,
-  createUserProfile,
-  updateUserProfile,
-} from '@/actions/auth';
+import { getUserProfile, syncUserOnLogin, updateUserProfile } from '@/actions/auth';
 import { User, LoginCredentials, RegisterData, UserRole } from '../types/auth';
 
 export class AuthService {
@@ -26,11 +21,7 @@ export class AuthService {
       if (error) throw error;
       if (!data.user) throw new Error('Đăng nhập thất bại');
 
-      const user = await syncUserOnLogin(
-        data.user.id,
-        data.user.email!,
-        data.user.user_metadata?.name
-      );
+      const user = await syncUserOnLogin();
 
       if (!user) throw new Error('Không thể tải thông tin người dùng');
       if (!user.isActive) {
@@ -48,7 +39,7 @@ export class AuthService {
   static async register(data: RegisterData): Promise<User> {
     try {
       const supabase = this.getSupabase();
-      const { email, password, name, phone, role = 'user' } = data;
+      const { email, password, name } = data;
 
       const { data: authData, error } = await supabase.auth.signUp({
         email,
@@ -59,13 +50,7 @@ export class AuthService {
       if (error) throw error;
       if (!authData.user) throw new Error('Đăng ký thất bại');
 
-      const user = await createUserProfile({
-        id: authData.user.id,
-        email,
-        name,
-        phone,
-        role,
-      });
+      const user = await syncUserOnLogin();
 
       if (!user) throw new Error('Không thể tạo hồ sơ người dùng');
       return user;
@@ -102,14 +87,16 @@ export class AuthService {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return null;
-      return getUserProfile(user.id);
+      return getUserProfile();
     } catch {
       return null;
     }
   }
 
-  static async updateProfile(uid: string, updates: Partial<User>): Promise<void> {
-    const ok = await updateUserProfile(uid, updates);
+  static async updateProfile(
+    updates: Partial<Pick<User, 'name' | 'phone' | 'avatar'>>
+  ): Promise<void> {
+    const ok = await updateUserProfile(updates);
     if (!ok) throw new Error('Failed to update profile');
 
     if (updates.name) {
@@ -144,7 +131,7 @@ export class AuthService {
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (session?.user) {
         try {
-          const user = await getUserProfile(session.user.id);
+          const user = await getUserProfile();
           callback(user);
         } catch {
           callback(null);
@@ -155,10 +142,6 @@ export class AuthService {
     });
 
     return () => subscription.unsubscribe();
-  }
-
-  static async createAdminUser(email: string, password: string, name: string): Promise<User> {
-    return this.register({ email, password, name, role: 'admin' });
   }
 
   private static getAuthErrorMessage(errorCode: string): string {

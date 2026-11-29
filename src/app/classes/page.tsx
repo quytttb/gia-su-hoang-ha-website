@@ -5,6 +5,7 @@ import { buildMetadata } from '@/lib/metadata';
 import { seoData } from '@/utils/seo';
 import { getActiveClasses } from '@/data/classes';
 
+export const dynamic = 'force-dynamic';
 export const metadata: Metadata = buildMetadata(seoData.classes);
 
 const ClassesRoute = async () => {

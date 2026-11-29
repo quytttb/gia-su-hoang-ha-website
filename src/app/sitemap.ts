@@ -1,8 +1,8 @@
 import type { MetadataRoute } from 'next';
-import { hasSupabaseConfig } from '@/lib/env';
-import { getAllClasses } from '@/data/classes';
+import { getActiveClasses } from '@/data/classes';
 import { listPosts } from '@/data/blog';
 
+export const dynamic = 'force-dynamic';
 const siteUrl = 'https://giasuhoangha.com';
 
 const sitemap = async (): Promise<MetadataRoute.Sitemap> => {
@@ -16,43 +16,32 @@ const sitemap = async (): Promise<MetadataRoute.Sitemap> => {
     { url: `${siteUrl}/contact`, changeFrequency: 'monthly', priority: 0.7 },
   ];
 
-  if (!hasSupabaseConfig) {
-    return staticRoutes;
-  }
+  const [classes, blogResult] = await Promise.all([
+    getActiveClasses(),
+    listPosts({ pageSize: 200 }),
+  ]);
 
-  try {
-    const [classes, blogResult] = await Promise.all([
-      getAllClasses(),
-      listPosts({ pageSize: 200, status: 'published' }),
-    ]);
+  const classRoutes = classes.flatMap(classData => [
+    {
+      url: `${siteUrl}/classes/${encodeURIComponent(classData.id)}`,
+      changeFrequency: 'weekly' as const,
+      priority: 0.7,
+    },
+    {
+      url: `${siteUrl}/classes/${encodeURIComponent(classData.id)}/register`,
+      changeFrequency: 'weekly' as const,
+      priority: 0.6,
+    },
+  ]);
 
-    const classRoutes = classes
-      .filter(classData => classData.id)
-      .flatMap(classData => [
-        {
-          url: `${siteUrl}/classes/${classData.id}`,
-          changeFrequency: 'weekly' as const,
-          priority: 0.7,
-        },
-        {
-          url: `${siteUrl}/classes/${classData.id}/register`,
-          changeFrequency: 'weekly' as const,
-          priority: 0.6,
-        },
-      ]);
+  const blogRoutes = blogResult.posts.map(post => ({
+    url: `${siteUrl}/blog/${encodeURIComponent(post.slug || post.id)}`,
+    lastModified: new Date(post.updatedAt || post.publishedAt),
+    changeFrequency: 'monthly' as const,
+    priority: post.featured ? 0.8 : 0.7,
+  }));
 
-    const blogRoutes = blogResult.posts.map(post => ({
-      url: `${siteUrl}/blog/${post.slug || post.id}`,
-      lastModified: new Date(post.updatedAt || post.publishedAt),
-      changeFrequency: 'monthly' as const,
-      priority: post.featured ? 0.8 : 0.7,
-    }));
-
-    return [...staticRoutes, ...classRoutes, ...blogRoutes];
-  } catch (error) {
-    console.error('Failed to build dynamic sitemap entries:', error);
-    return staticRoutes;
-  }
+  return [...staticRoutes, ...classRoutes, ...blogRoutes];
 };
 
 export default sitemap;

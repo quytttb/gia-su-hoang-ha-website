@@ -2,12 +2,12 @@
 
 import { randomUUID } from 'crypto';
 import { revalidatePath } from 'next/cache';
-import { marked } from 'marked';
-import DOMPurify from 'dompurify';
 import slugifyLib from 'slugify';
 import type { BlogPost, BlogPostStatus, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import type { ActionResult } from './types';
+import { requirePanelUser } from '@/lib/auth/server';
+import { markdownToSafeHtml } from '@/lib/blog/sanitize';
 
 const slugify = (title: string): string =>
   slugifyLib(title, { lower: true, strict: true, locale: 'vi' });
@@ -30,16 +30,6 @@ const extractExcerpt = (markdown: string, length = 160): string => {
     .replace(/\s+/g, ' ')
     .trim();
   return text.slice(0, length).trim();
-};
-
-const markdownToHtml = (md: string): string => {
-  const parsed = marked.parse(md);
-  const raw = typeof parsed === 'string' ? parsed : '';
-  try {
-    return DOMPurify.sanitize(raw);
-  } catch {
-    return raw;
-  }
 };
 
 const normalizeTags = (tags: string[]): string[] =>
@@ -76,10 +66,11 @@ export type UpdatePostInput = Partial<CreatePostInput>;
 
 export async function createPost(input: CreatePostInput): Promise<ActionResult<BlogPost>> {
   try {
+    await requirePanelUser();
     const slug = await ensureUniqueSlug(slugify(input.title));
     const tags = normalizeTags(input.tags ?? []);
     const readTime = computeReadTime(input.contentMarkdown);
-    const contentHtml = markdownToHtml(input.contentMarkdown);
+    const contentHtml = markdownToSafeHtml(input.contentMarkdown);
     const excerpt = input.excerpt?.trim() || extractExcerpt(input.contentMarkdown);
     const status = input.status ?? 'draft';
 
@@ -112,7 +103,7 @@ export async function createPost(input: CreatePostInput): Promise<ActionResult<B
     }
     return { success: true, data: post };
   } catch (error) {
-    console.error('createPost:', error);
+    console.error('createPost:', error instanceof Error ? error.name : 'Error');
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Không thể tạo bài viết',
@@ -125,6 +116,7 @@ export async function updatePost(
   input: UpdatePostInput
 ): Promise<ActionResult<BlogPost>> {
   try {
+    await requirePanelUser();
     const existing = await prisma.blogPost.findUnique({ where: { id } });
     if (!existing) {
       return { success: false, error: 'Không tìm thấy bài viết' };
@@ -144,7 +136,7 @@ export async function updatePost(
 
     if (input.contentMarkdown !== undefined) {
       data.contentMarkdown = input.contentMarkdown;
-      data.contentHtml = markdownToHtml(input.contentMarkdown);
+      data.contentHtml = markdownToSafeHtml(input.contentMarkdown);
       data.readTime = computeReadTime(input.contentMarkdown);
       data.excerpt = input.excerpt?.trim() || extractExcerpt(input.contentMarkdown);
     } else if (input.excerpt !== undefined) {
@@ -168,7 +160,7 @@ export async function updatePost(
     revalidatePath('/panel/blog-posts');
     return { success: true, data: post };
   } catch (error) {
-    console.error('updatePost:', error);
+    console.error('updatePost:', error instanceof Error ? error.name : 'Error');
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Không thể cập nhật bài viết',
@@ -178,6 +170,7 @@ export async function updatePost(
 
 export async function deletePost(id: string): Promise<ActionResult> {
   try {
+    await requirePanelUser();
     const post = await prisma.blogPost.delete({ where: { id } });
 
     revalidatePath('/blog');
@@ -185,7 +178,7 @@ export async function deletePost(id: string): Promise<ActionResult> {
     revalidatePath('/panel/blog-posts');
     return { success: true };
   } catch (error) {
-    console.error('deletePost:', error);
+    console.error('deletePost:', error instanceof Error ? error.name : 'Error');
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Không thể xóa bài viết',
@@ -193,20 +186,19 @@ export async function deletePost(id: string): Promise<ActionResult> {
   }
 }
 
-export async function incrementViewCount(id: string): Promise<ActionResult<BlogPost>> {
+export async function incrementViewCount(id: string): Promise<ActionResult<{ updated: boolean }>> {
   try {
-    const post = await prisma.blogPost.update({
-      where: { id },
+    if (typeof id !== 'string' || !id) return { success: false, error: 'Invalid id' };
+    const result = await prisma.blogPost.updateMany({
+      where: { id, status: 'published' },
       data: { viewCount: { increment: 1 } },
     });
-
-    revalidatePath(`/blog/${post.slug}`);
-    return { success: true, data: post };
+    return { success: true, data: { updated: result.count === 1 } };
   } catch (error) {
-    console.error('incrementViewCount:', error);
+    console.error('incrementViewCount:', error instanceof Error ? error.name : 'Error');
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Không thể cập nhật lượt xem',
+      error: 'Không thể cập nhật lượt xem',
     };
   }
 }

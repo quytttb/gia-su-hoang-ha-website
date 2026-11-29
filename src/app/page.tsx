@@ -7,6 +7,7 @@ import { getCenterInfo } from '@/data/settings';
 import { getActiveClasses } from '@/data/classes';
 import { getFeaturedClasses } from '@/utils/classHelpers';
 
+export const dynamic = 'force-dynamic';
 export const metadata: Metadata = buildMetadata(seoData.home);
 
 const HomeRoute = async () => {

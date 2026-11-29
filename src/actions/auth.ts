@@ -1,8 +1,22 @@
 'use server';
 
+import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import type { User, UserRole } from '@/types/auth';
 import { ROLE_PERMISSIONS } from '@/types/auth';
+import { AuthorizationError, getVerifiedAuthUser } from '@/lib/auth/server';
+import { nameSchema, phoneSchema } from '@/lib/validations/common';
+
+const profileUpdatesSchema = z.object({
+  name: nameSchema.optional(),
+  phone: phoneSchema.optional(),
+  avatar: z
+    .string()
+    .trim()
+    .max(500)
+    .pipe(z.url({ protocol: /^https$/ }))
+    .optional(),
+});
 
 function mapDbUser(record: {
   id: string;
@@ -29,82 +43,60 @@ function mapDbUser(record: {
   };
 }
 
-export async function getUserProfile(userId: string): Promise<User | null> {
+export async function getUserProfile(): Promise<User | null> {
   try {
-    const profile = await prisma.user.findUnique({ where: { id: userId } });
+    const authUser = await getVerifiedAuthUser();
+    if (!authUser) return null;
+    const profile = await prisma.user.findUnique({ where: { id: authUser.id } });
     if (!profile) return null;
     return mapDbUser(profile);
   } catch (error) {
-    console.error('Error fetching user profile:', error);
+    if (error instanceof AuthorizationError) return null;
+    console.error('Error fetching user profile');
     return null;
   }
 }
 
-export async function syncUserOnLogin(
-  userId: string,
-  email: string,
-  name?: string
-): Promise<User | null> {
+export async function syncUserOnLogin(): Promise<User | null> {
   try {
+    const authUser = await getVerifiedAuthUser();
+    if (!authUser?.email) return null;
+    const preferredName = nameSchema.safeParse(authUser.user_metadata?.name);
+    const emailName = nameSchema.safeParse(authUser.email.split('@')[0]);
+    const name = preferredName.data ?? emailName.data ?? 'Người dùng';
     const profile = await prisma.user.upsert({
-      where: { id: userId },
+      where: { id: authUser.id },
       create: {
-        id: userId,
-        email,
-        name: name || email.split('@')[0],
+        id: authUser.id,
+        email: authUser.email,
+        name,
         role: 'user',
         lastLogin: new Date(),
       },
       update: { lastLogin: new Date() },
     });
     return mapDbUser(profile);
-  } catch (error) {
-    console.error('Error syncing user on login:', error);
-    return null;
-  }
-}
-
-export async function createUserProfile(data: {
-  id: string;
-  email: string;
-  name: string;
-  phone?: string;
-  role?: UserRole;
-}): Promise<User | null> {
-  try {
-    const profile = await prisma.user.create({
-      data: {
-        id: data.id,
-        email: data.email,
-        name: data.name,
-        phone: data.phone,
-        role: data.role ?? 'user',
-        lastLogin: new Date(),
-      },
-    });
-    return mapDbUser(profile);
-  } catch (error) {
-    console.error('Error creating user profile:', error);
+  } catch {
+    console.error('Error syncing user on login');
     return null;
   }
 }
 
 export async function updateUserProfile(
-  userId: string,
   updates: Partial<Pick<User, 'name' | 'phone' | 'avatar'>>
 ): Promise<boolean> {
+  const parsed = profileUpdatesSchema.safeParse(updates);
+  if (!parsed.success) return false;
   try {
+    const authUser = await getVerifiedAuthUser();
+    if (!authUser) return false;
     await prisma.user.update({
-      where: { id: userId },
-      data: {
-        name: updates.name,
-        phone: updates.phone,
-        avatar: updates.avatar,
-      },
+      where: { id: authUser.id },
+      data: parsed.data,
     });
     return true;
-  } catch (error) {
-    console.error('Error updating user profile:', error);
+  } catch {
+    console.error('Error updating user profile');
     return false;
   }
 }

@@ -2,7 +2,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, Loader2 } from 'lucide-react';
 import SectionHeading from '../shared/SectionHeading';
-import EmailServiceStatus from '../shared/EmailServiceStatus';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
@@ -64,7 +63,6 @@ const ContactFormSection = ({
   return (
     <div>
       <SectionHeading title="Gửi Tin Nhắn" variant="left" />
-      <EmailServiceStatus />
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <FormField

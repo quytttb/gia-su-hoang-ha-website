@@ -35,6 +35,10 @@ Xem `.env.example`. Cần tối thiểu:
 - `DATABASE_URL` (pooler port 6543 trên Vercel), `DIRECT_URL` (port 5432 cho migrate local)
 - `NEXT_PUBLIC_EMAILJS_*`, `NEXT_PUBLIC_GA_TRACKING_ID`
 
+Tùy chọn: `LEAD_RATE_LIMIT_SALT` là secret phía server (chuỗi ngẫu nhiên ít nhất 32 ký tự).
+Trên Vercel, ứng dụng dùng secret này để tính mã HMAC từ header IP do Vercel đặt, không lưu IP thô.
+Nếu không có secret hoặc không chạy trên Vercel, biểu mẫu vẫn giới hạn theo số điện thoại và tổng lượt gửi.
+
 ## Scripts
 
 ### Development
@@ -55,6 +59,10 @@ npm run prisma:studio    # GUI xem DB
 npm run seed:supabase    # Seed qua REST API
 npm run migrate:images   # Upload ảnh export → Supabase Storage
 ```
+
+Với cơ sở dữ liệu hiện có, cần review và áp dụng
+[`prisma/sql/20261129_lead_intake_limits.sql`](prisma/sql/20261129_lead_intake_limits.sql)
+trước khi phát hành phiên bản mới. SQL này chỉ bổ sung cột và index; bước build không chạy SQL.
 
 ### Deploy
 

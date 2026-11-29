@@ -10,7 +10,7 @@ import {
   formatDate,
   hasValidDiscount,
 } from '@/utils/helpers';
-import { generateClassStructuredData } from '@/utils/seo';
+import { generateClassStructuredData, serializeJsonLd } from '@/utils/seo';
 import Breadcrumb from '@/components/shared/Breadcrumb';
 import Chatbot from '@/components/shared/Chatbot';
 import { parseMarkdown } from '@/utils/parseMarkdown';
@@ -63,7 +63,7 @@ const ClassDetailScreen = ({ course, schedules }: ClassDetailScreenProps) => {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(generateClassStructuredData(course)),
+          __html: serializeJsonLd(generateClassStructuredData(course)),
         }}
       />
 
@@ -85,13 +85,7 @@ const ClassDetailScreen = ({ course, schedules }: ClassDetailScreenProps) => {
                 <CardContent className="p-6">
                   <div className="mb-4 space-y-2">
                     <p className="text-foreground">
-                      <strong>Lịch học:</strong> thứ 2 đến 4
-                    </p>
-                    <p className="text-foreground">
-                      <strong>Giờ học:</strong> 19:30 đến 21:30
-                    </p>
-                    <p className="text-foreground">
-                      <strong>Số lượng:</strong> 12
+                      <strong>Lịch học:</strong> {course.schedule || 'Đang cập nhật'}
                     </p>
                   </div>
 

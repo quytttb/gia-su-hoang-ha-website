@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import ClassRegistrationPage from '@/components/screens/ClassRegistrationScreen';
 import { getClassById } from '@/data/classes';
 import { buildMetadata } from '@/lib/metadata';
@@ -8,13 +10,15 @@ interface ClassRegistrationRouteProps {
   params: Promise<{ id: string }>;
 }
 
+const getRegistrationClass = cache(getClassById);
+
 export const generateMetadata = async ({
   params,
 }: ClassRegistrationRouteProps): Promise<Metadata> => {
   const { id } = await params;
 
   try {
-    const classData = await getClassById(id);
+    const classData = await getRegistrationClass(id);
     if (classData) {
       return buildMetadata(generateRegistrationSEO(classData.name));
     }
@@ -30,6 +34,11 @@ export const generateMetadata = async ({
   });
 };
 
-const ClassRegistrationRoute = () => <ClassRegistrationPage />;
+const ClassRegistrationRoute = async ({ params }: ClassRegistrationRouteProps) => {
+  const { id } = await params;
+  const course = await getRegistrationClass(id);
+  if (!course) notFound();
+  return <ClassRegistrationPage course={course} />;
+};
 
 export default ClassRegistrationRoute;

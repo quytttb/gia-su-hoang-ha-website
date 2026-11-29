@@ -46,6 +46,9 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
+      - name: Check TypeScript (including tests)
+        run: npm run typecheck
+
       - name: Run tests
         run: npm run test:run
 

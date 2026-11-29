@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import type { Contact, ContactStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import type { ActionResult } from './types';
+import { AuthorizationError, requirePanelUser } from '@/lib/auth/server';
 
 export type ContactMessage = {
   id: string;
@@ -32,6 +33,7 @@ function toContactMessage(record: Contact): ContactMessage {
 }
 
 export async function getContactMessages(): Promise<ContactMessage[]> {
+  await requirePanelUser();
   try {
     const records = await prisma.contact.findMany({
       orderBy: { createdAt: 'desc' },
@@ -47,6 +49,7 @@ export async function updateContactStatus(
   id: string,
   status: ContactStatus
 ): Promise<ActionResult<ContactMessage>> {
+  await requirePanelUser();
   try {
     const record = await prisma.contact.update({
       where: { id },
@@ -60,7 +63,21 @@ export async function updateContactStatus(
   }
 }
 
+async function canReadNotifications(): Promise<boolean> {
+  try {
+    await requirePanelUser();
+    return true;
+  } catch (error) {
+    // A poll may reach the server after the user has signed out.
+    if (error instanceof AuthorizationError && error.code !== 'AUTH_UNAVAILABLE') {
+      return false;
+    }
+    throw error;
+  }
+}
+
 export async function getNewContactCount(): Promise<number> {
+  if (!(await canReadNotifications())) return 0;
   try {
     return await prisma.contact.count({ where: { status: 'new' } });
   } catch {
@@ -69,6 +86,7 @@ export async function getNewContactCount(): Promise<number> {
 }
 
 export async function getRecentNewContacts(limit = 5): Promise<ContactMessage[]> {
+  if (!(await canReadNotifications())) return [];
   try {
     const records = await prisma.contact.findMany({
       where: { status: 'new' },
@@ -82,6 +100,7 @@ export async function getRecentNewContacts(limit = 5): Promise<ContactMessage[]>
 }
 
 export async function deleteContactMessage(id: string): Promise<ActionResult<void>> {
+  await requirePanelUser();
   try {
     await prisma.contact.delete({ where: { id } });
     revalidatePath('/panel/inquiries');

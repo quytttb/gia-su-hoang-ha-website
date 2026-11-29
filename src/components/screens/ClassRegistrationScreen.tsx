@@ -1,111 +1,64 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import Layout from '@/components/layout/Layout';
 import { Class } from '@/types';
-import { getClassById } from '@/data/classes';
 import { createRegistration } from '@/actions/registration';
 import Chatbot from '@/components/shared/Chatbot';
 import DevFormHelper from '@/components/dev/DevFormHelper';
-import { defaultRateLimiter, getClientIdentifier } from '@/utils/security';
-import { sendRegistrationEmail, sendAutoReplyEmail, initEmailJS } from '@/services/emailService';
+import { sendRegistrationEmail } from '@/services/emailService';
 import confetti from 'canvas-confetti';
 import ClassRegistrationForm from '@/components/classes/ClassRegistrationForm';
 import ClassRegistrationSummary from '@/components/classes/ClassRegistrationSummary';
 import RegistrationConfirmDialogs from '@/components/shared/RegistrationConfirmDialogs';
 import { ClassRegistrationFormValues } from '@/lib/validations/class-registration';
-import { Button } from '@/components/ui/button';
 
-const ClassRegistrationScreen = () => {
-  const params = useParams<{ id: string }>();
-  const id = typeof params?.id === 'string' ? params.id : '';
+const ClassRegistrationScreen = ({ course }: { course: Class }) => {
   const router = useRouter();
-  const [course, setCourse] = useState<Class | undefined>(undefined);
-  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [pendingData, setPendingData] = useState<ClassRegistrationFormValues | null>(null);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
 
-  useEffect(() => {
-    const fetchCourse = async () => {
-      if (!id) return;
-      const courseData = await getClassById(id);
-      setCourse(courseData ?? undefined);
-      setLoading(false);
-    };
-    fetchCourse();
-    initEmailJS();
-  }, [id]);
-
   const handleSubmit = (data: ClassRegistrationFormValues) => {
-    if (!id || !course) return;
     setPendingData(data);
     setShowConfirmDialog(true);
   };
 
   const handleConfirmSubmit = async () => {
-    if (!id || !course || !pendingData) {
-      alert('Không tìm thấy thông tin lớp học. Vui lòng tải lại trang hoặc chọn lại lớp!');
-      return;
-    }
-
-    const clientId = getClientIdentifier();
-    if (!defaultRateLimiter.isAllowed(clientId)) {
-      const remaining = defaultRateLimiter.getRemainingRequests(clientId);
-      alert(`Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau. Còn lại: ${remaining} yêu cầu.`);
-      return;
-    }
+    if (!pendingData || submitting) return;
 
     try {
       setSubmitting(true);
       setShowConfirmDialog(false);
 
-      const courseName = course.name || 'Chưa xác định';
-      const courseSchedule = course.schedule || 'Linh hoạt';
-
-      const registrationData = {
-        type: 'class' as const,
-        classId: id,
-        className: courseName,
-        classSchedule: courseSchedule,
-        studentName: pendingData.name,
-        studentPhone: pendingData.parentPhone,
-        studentSchool: pendingData.school,
-        parentName: pendingData.parentName,
-        parentPhone: pendingData.parentPhone,
-        parentAddress: pendingData.parentAddress,
-        preferredSchedule: courseSchedule,
-        notes: pendingData.academicDescription || undefined,
-        status: 'pending' as const,
-      };
-
-      const registrationResult = await createRegistration(registrationData);
+      const registrationResult = await createRegistration({
+        ...pendingData,
+        type: 'class',
+        classId: course.id,
+      });
       if (!registrationResult.success) {
-        alert(registrationResult.error ?? 'Không thể gửi đăng ký');
+        toast.error(registrationResult.error ?? 'Không thể gửi đăng ký');
         return;
       }
 
-      const emailResult = await sendRegistrationEmail(
-        pendingData.name,
-        '',
-        pendingData.parentPhone,
-        courseName,
-        id,
-        courseSchedule
-      );
-
-      if (emailResult.success) {
-        await sendAutoReplyEmail(pendingData.name, '', true);
+      if (registrationResult.data?.isNew) {
+        void sendRegistrationEmail(
+          pendingData.name,
+          '',
+          pendingData.parentPhone,
+          registrationResult.data.className ?? course.name,
+          course.id,
+          registrationResult.data.classSchedule ?? course.schedule
+        ).catch(() => console.warn('Không thể gửi email thông báo đăng ký'));
       }
 
-      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+      setPendingData(null);
       setShowSuccessDialog(true);
-    } catch (error) {
-      console.error('Error submitting registration:', error);
-      alert('Đã có lỗi xảy ra. Vui lòng thử lại sau hoặc liên hệ trực tiếp qua Zalo.');
+    } catch {
+      toast.error('Không thể gửi đăng ký. Vui lòng thử lại hoặc liên hệ qua Zalo.');
     } finally {
       setSubmitting(false);
     }
@@ -114,32 +67,6 @@ const ClassRegistrationScreen = () => {
   const triggerMoreConfetti = () => {
     confetti({ particleCount: 150, spread: 100, origin: { y: 0.5 } });
   };
-
-  if (loading) {
-    return (
-      <Layout>
-        <div className="flex justify-center items-center min-h-[400px]">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary" />
-        </div>
-      </Layout>
-    );
-  }
-
-  if (!course) {
-    return (
-      <Layout>
-        <div className="container-custom py-20 text-center">
-          <h2 className="text-2xl font-bold text-foreground mb-4">Không tìm thấy lớp học</h2>
-          <p className="text-muted-foreground mb-8">
-            Khóa học bạn đang tìm kiếm không tồn tại hoặc đã bị xóa.
-          </p>
-          <Button asChild>
-            <Link href="/classes">Quay lại danh sách lớp học</Link>
-          </Button>
-        </div>
-      </Layout>
-    );
-  }
 
   return (
     <Layout>

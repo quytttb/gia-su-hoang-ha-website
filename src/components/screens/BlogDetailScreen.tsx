@@ -2,7 +2,6 @@
 
 import React, { useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import Layout from '@/components/layout/Layout';
 import BlogCard from '@/components/blog/BlogCard';
 import { Badge } from '@/components/ui/badge';
@@ -24,14 +23,13 @@ import {
 import { format } from 'date-fns';
 import { vi } from 'date-fns/locale';
 import { useIncrementBlogView } from '@/hooks/useBlogPosts';
-import ErrorDisplay from '@/components/shared/ErrorDisplay';
 import Breadcrumb from '@/components/shared/Breadcrumb';
-import { generateBlogStructuredData } from '@/utils/seo';
+import { generateBlogStructuredData, serializeJsonLd } from '@/utils/seo';
 import type { BlogPost } from '@/types';
 
 interface BlogDetailScreenProps {
   slug: string;
-  post: BlogPost | null;
+  post: BlogPost;
   relatedPosts: BlogPost[];
   latestPosts: BlogPost[];
 }
@@ -54,7 +52,6 @@ const BlogDetailScreen: React.FC<BlogDetailScreenProps> = ({
   relatedPosts,
   latestPosts,
 }) => {
-  const router = useRouter();
   const { mutate: incrementView } = useIncrementBlogView();
 
   useEffect(() => {
@@ -70,23 +67,6 @@ const BlogDetailScreen: React.FC<BlogDetailScreenProps> = ({
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [slug]);
-
-  if (!post) {
-    return (
-      <Layout>
-        <div className="container-custom py-16">
-          <ErrorDisplay
-            fullPage={false}
-            type="warning"
-            message="Không tìm thấy bài viết"
-            details="Bài viết có thể đã bị xóa hoặc URL không đúng."
-            retryLabel="Về trang Blog"
-            onRetry={() => router.push('/blog')}
-          />
-        </div>
-      </Layout>
-    );
-  }
 
   const article = post;
 
@@ -127,24 +107,22 @@ const BlogDetailScreen: React.FC<BlogDetailScreenProps> = ({
 
   return (
     <Layout>
-      {article && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(
-              generateBlogStructuredData({
-                title: article.title,
-                excerpt: article.excerpt,
-                slug: article.slug || slug,
-                imageUrl: article.imageUrl,
-                author: article.author,
-                publishedAt: article.publishedAt,
-                updatedAt: article.updatedAt,
-              })
-            ),
-          }}
-        />
-      )}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(
+            generateBlogStructuredData({
+              title: article.title,
+              excerpt: article.excerpt,
+              slug: article.slug || slug,
+              imageUrl: article.imageUrl,
+              author: article.author,
+              publishedAt: article.publishedAt,
+              updatedAt: article.updatedAt,
+            })
+          ),
+        }}
+      />
       <div className="min-h-screen bg-background">
         <div className="container-custom pt-6">
           <Breadcrumb

@@ -4,7 +4,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import SkeletonLoading from '@/components/shared/SkeletonLoading';
 
 interface RegistrationStatsProps {
-  stats: {
+  stats?: {
     totalRegistrations: number;
     pendingRegistrations: number;
     approvedRegistrations: number;
@@ -12,14 +12,25 @@ interface RegistrationStatsProps {
     recentRegistrations: number;
   };
   loading?: boolean;
+  error?: boolean;
 }
 
-const RegistrationStats: React.FC<RegistrationStatsProps> = ({ stats, loading }) => {
+const RegistrationStats: React.FC<RegistrationStatsProps> = ({ stats, loading, error }) => {
   if (loading) {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <SkeletonLoading type="stats-grid" />
       </div>
+    );
+  }
+
+  if (error || !stats) {
+    return (
+      <Card className="mb-6">
+        <CardContent className="p-6 text-center text-destructive">
+          Không thể tải thống kê đăng ký. Vui lòng thử lại.
+        </CardContent>
+      </Card>
     );
   }
 

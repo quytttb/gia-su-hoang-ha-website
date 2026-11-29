@@ -5,6 +5,7 @@ import { seoData } from '@/utils/seo';
 import { getCenterInfo, getGalleryImages, getSiteAsset } from '@/data/settings';
 import { getActiveTutors } from '@/data/tutors';
 
+export const dynamic = 'force-dynamic';
 export const metadata: Metadata = buildMetadata(seoData.about);
 
 const AboutRoute = async () => {

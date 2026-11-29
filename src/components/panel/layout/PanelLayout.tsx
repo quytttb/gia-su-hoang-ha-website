@@ -1,6 +1,9 @@
+'use client';
+
 import { cn } from '@/lib/utils';
 import PanelSidebar from './PanelSidebar';
 import PanelHeader from './PanelHeader';
+import NotificationInitializer from '@/components/providers/NotificationInitializer';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
 
@@ -11,6 +14,7 @@ interface PanelLayoutProps {
 
 const PanelLayout = ({ children, className }: PanelLayoutProps) => (
   <SidebarProvider>
+    <NotificationInitializer />
     <PanelSidebar />
     <SidebarInset>
       <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">

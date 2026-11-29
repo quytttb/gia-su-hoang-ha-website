@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/prisma';
 import type { Class } from '@/types';
 import { mapClassRecord } from '@/utils/classHelpers';
+import { requirePanelUser } from '@/lib/auth/server';
 
 type ClassRecord = Awaited<ReturnType<typeof prisma.class.findMany>>[number];
 
@@ -26,6 +27,7 @@ function applyPriceRangeFilter(classes: Class[], priceRange?: ClassFilters['pric
 }
 
 export async function getClasses(filters?: ClassFilters): Promise<Class[]> {
+  await requirePanelUser();
   try {
     const where: {
       category?: string;
@@ -50,12 +52,20 @@ export async function getClasses(filters?: ClassFilters): Promise<Class[]> {
 }
 
 export async function getActiveClasses(filters?: Omit<ClassFilters, 'isActive'>): Promise<Class[]> {
-  return getClasses({ ...filters, isActive: true });
+  try {
+    const records = await prisma.class.findMany({
+      where: { category: filters?.category, featured: filters?.featured, isActive: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    return applyPriceRangeFilter(records.map(toClass), filters?.priceRange);
+  } catch {
+    return [];
+  }
 }
 
 export async function getClassById(id: string): Promise<Class | null> {
   try {
-    const record = await prisma.class.findUnique({ where: { id } });
+    const record = await prisma.class.findFirst({ where: { id, isActive: true } });
     if (!record) return null;
     return toClass(record);
   } catch (error) {
@@ -64,7 +74,16 @@ export async function getClassById(id: string): Promise<Class | null> {
   }
 }
 
+/** Panel reader: returns the class even if it was deactivated later. */
+export async function getAdminClassById(id: string): Promise<Class | null> {
+  await requirePanelUser();
+  if (typeof id !== 'string' || !id) return null;
+  const record = await prisma.class.findUnique({ where: { id } });
+  return record ? toClass(record) : null;
+}
+
 export async function getAllClasses(): Promise<Class[]> {
+  await requirePanelUser();
   try {
     const records = await prisma.class.findMany({
       orderBy: [{ isActive: 'desc' }, { updatedAt: 'desc' }],
