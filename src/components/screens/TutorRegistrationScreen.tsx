@@ -1,0 +1,134 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { toast } from 'sonner';
+import Layout from '@/components/layout/Layout';
+import Chatbot from '@/components/shared/Chatbot';
+import { createRegistration } from '@/actions/registration';
+import confetti from 'canvas-confetti';
+import TutorRegistrationForm from '@/components/tutor-registration/TutorRegistrationForm';
+import TutorInfoSidebar from '@/components/tutor-registration/TutorInfoSidebar';
+import RegistrationConfirmDialogs from '@/components/shared/RegistrationConfirmDialogs';
+import { TutorTypeInfo } from '@/components/tutor-registration/tutorRegistrationTypes';
+import { TutorRegistrationFormValues } from '@/lib/validations/tutor-registration';
+
+const tutorInfo: Record<'teacher' | 'student', TutorTypeInfo> = {
+  teacher: {
+    name: 'Gia sư Giáo viên',
+    price: '250,000đ/buổi',
+    description: 'Giáo viên có kinh nghiệm, chuyên môn sâu rộng',
+    color: 'blue',
+  },
+  student: {
+    name: 'Gia sư Sinh viên',
+    price: '160,000đ/buổi',
+    description: 'Sinh viên xuất sắc, gần gũi, dễ tiếp cận',
+    color: 'green',
+  },
+};
+
+const TutorRegistrationScreen = () => {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedType = searchParams?.get('type');
+  const tutorType =
+    requestedType === 'teacher' || requestedType === 'student' ? requestedType : null;
+
+  const [submitting, setSubmitting] = useState(false);
+  const [pendingData, setPendingData] = useState<TutorRegistrationFormValues | null>(null);
+  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [showSuccessDialog, setShowSuccessDialog] = useState(false);
+
+  const currentTutorInfo = tutorType ? tutorInfo[tutorType] : null;
+
+  const handleSubmit = (data: TutorRegistrationFormValues) => {
+    if (!currentTutorInfo) return;
+    setPendingData(data);
+    setShowConfirmDialog(true);
+  };
+
+  const handleConfirmSubmit = async () => {
+    if (!currentTutorInfo || !tutorType || !pendingData || submitting) return;
+
+    try {
+      setSubmitting(true);
+      setShowConfirmDialog(false);
+
+      const createResult = await createRegistration({
+        ...pendingData,
+        type: tutorType === 'teacher' ? 'tutor_teacher' : 'tutor_student',
+      });
+      if (!createResult.success) {
+        toast.error(createResult.error ?? 'Không thể gửi đăng ký');
+        return;
+      }
+
+      setPendingData(null);
+      setShowSuccessDialog(true);
+    } catch {
+      toast.error('Không thể gửi đăng ký. Vui lòng thử lại hoặc liên hệ qua Zalo.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const triggerMoreConfetti = () => {
+    confetti({ particleCount: 150, spread: 100, origin: { y: 0.5 } });
+  };
+
+  if (!tutorType || !currentTutorInfo) {
+    return (
+      <Layout>
+        <div className="container-custom py-20 text-center">
+          <h2 className="text-2xl font-bold text-foreground mb-4">Loại Gia sư không hợp lệ</h2>
+          <p className="text-muted-foreground mb-8">
+            Vui lòng chọn loại Gia sư từ trang tìm Gia sư.
+          </p>
+          <Button asChild>
+            <Link href="/tutor-search">Quay lại trang tìm Gia sư</Link>
+          </Button>
+        </div>
+      </Layout>
+    );
+  }
+
+  return (
+    <Layout>
+      <div className="container-custom py-16 pb-40 min-h-screen">
+        <div className="max-w-6xl mx-auto">
+          <h1 className="text-3xl font-bold text-foreground mb-8 text-center">
+            Đăng ký tìm Gia sư
+          </h1>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2">
+              <div className="bg-background p-8 rounded-xl shadow-lg border border-border">
+                <TutorRegistrationForm submitting={submitting} onSubmit={handleSubmit} />
+              </div>
+            </div>
+            <div className="lg:col-span-1">
+              <TutorInfoSidebar tutorInfo={currentTutorInfo} />
+            </div>
+          </div>
+        </div>
+      </div>
+      <Chatbot />
+      <RegistrationConfirmDialogs
+        variant="tutor"
+        entityName={currentTutorInfo.name}
+        showConfirmDialog={showConfirmDialog}
+        showSuccessDialog={showSuccessDialog}
+        submitting={submitting}
+        onConfirmOpenChange={setShowConfirmDialog}
+        onSuccessOpenChange={setShowSuccessDialog}
+        onConfirmSubmit={handleConfirmSubmit}
+        onTriggerConfetti={triggerMoreConfetti}
+        onNavigateBack={() => router.push('/tutor-search')}
+      />
+    </Layout>
+  );
+};
+
+export default TutorRegistrationScreen;

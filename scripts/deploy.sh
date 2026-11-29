@@ -1,103 +1,56 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Deploy PREVIEW lên Vercel (nhánh dev, không đụng production).
+# Usage: ./scripts/deploy.sh
 
-# Script để deploy lên Vercel
-# Sử dụng: ./scripts/deploy.sh [--production]
+set -euo pipefail
 
-set -e  # Dừng script nếu có lỗi
-
-# Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
-NC='\033[0m' # No Color
+NC='\033[0m'
 
-# Function để log với màu
-log_info() {
-    echo -e "${BLUE}[INFO]${NC} $1"
-}
+log_info() { echo -e "${BLUE}[INFO]${NC} $1"; }
+log_success() { echo -e "${GREEN}[SUCCESS]${NC} $1"; }
+log_error() { echo -e "${RED}[ERROR]${NC} $1"; }
 
-log_success() {
-    echo -e "${GREEN}[SUCCESS]${NC} $1"
-}
+if [ "${1:-}" = "--production" ] || [ "${1:-}" = "-p" ]; then
+  log_error "Script này chỉ deploy PREVIEW."
+  log_error "Để lên production, dùng: npm run deploy:prod"
+  exit 1
+fi
 
-log_warning() {
-    echo -e "${YELLOW}[WARNING]${NC} $1"
-}
-
-log_error() {
-    echo -e "${RED}[ERROR]${NC} $1"
-}
-
-# Check if vercel CLI is installed
 if ! command -v vercel &> /dev/null; then
-    log_error "Vercel CLI chưa được cài đặt. Vui lòng cài đặt bằng: npm i -g vercel"
-    exit 1
+  log_error "Vercel CLI chưa cài. Chạy: npm i -g vercel"
+  exit 1
 fi
 
-# Check if we're in the right directory
-if [ ! -f "package.json" ] || [ ! -f "vercel.json" ]; then
-    log_error "Script này phải được chạy từ thư mục root của dự án"
-    exit 1
+if [ ! -f "package.json" ] || [ ! -f "next.config.ts" ]; then
+  log_error "Chạy script từ thư mục root của dự án."
+  exit 1
 fi
 
-log_info "🚀 Bắt đầu quá trình deploy lên Vercel..."
+log_info "🧪 Deploy PREVIEW (dev) lên Vercel..."
 
-# Check for production flag
-PRODUCTION_FLAG=""
-if [ "$1" = "--production" ] || [ "$1" = "-p" ]; then
-    PRODUCTION_FLAG="--prod"
-    log_info "📦 Deploy lên môi trường PRODUCTION"
-else
-    log_info "🧪 Deploy lên môi trường PREVIEW"
-fi
-
-# Step 1: Install dependencies (if needed)
 log_info "📦 Kiểm tra dependencies..."
 if [ ! -d "node_modules" ]; then
-    log_info "Cài đặt dependencies..."
-    npm install
-else
-    log_info "Dependencies đã được cài đặt"
+  npm ci
 fi
 
-# Step 2: Run linting
-log_info "🔍 Chạy ESLint..."
+log_info "🔍 ESLint..."
 npm run lint
 
-# Step 3: Run formatting check
-log_info "💄 Kiểm tra code formatting..."
+log_info "💄 Prettier..."
 npm run format:check
 
-# Step 4: Run tests (if available)
-if npm run test:run &> /dev/null; then
-    log_info "🧪 Chạy tests..."
-    npm run test:run
-else
-    log_warning "Tests không có sẵn, bỏ qua..."
-fi
+log_info "🧪 Tests..."
+npm run test:run
 
-# Step 5: Build the project
-log_info "🔨 Build dự án..."
+log_info "🔨 Build..."
 npm run build
 
-# Step 6: Deploy to Vercel
-log_info "🚀 Deploy lên Vercel..."
-if [ -n "$PRODUCTION_FLAG" ]; then
-    vercel --prod --yes
-else
-    vercel --yes
-fi
+log_info "🚀 Deploy preview..."
+vercel --yes
 
-# Step 7: Success message
-log_success "✅ Deploy thành công!"
-
-if [ -n "$PRODUCTION_FLAG" ]; then
-    log_success "🌐 Ứng dụng đã được deploy lên production"
-    log_info "📝 Kiểm tra tại: https://giasuhoangha.com"
-else
-    log_success "🌐 Ứng dụng đã được deploy lên preview"
-    log_info "📝 URL preview sẽ được hiển thị ở trên"
-fi
-
-log_info "🎉 Hoàn thành!" 
+log_success "✅ Preview deploy xong."
+log_info "📝 https://gia-su-hoang-ha-client-git-dev-angelo-buis-projects.vercel.app"

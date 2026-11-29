@@ -3,7 +3,15 @@ import { Tutor } from '../../../types';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Label } from '../../ui/label';
-import { Edit, Trash2 } from 'lucide-react';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import TablePagination from '@/components/panel/shared/TablePagination';
 
 interface TutorTableProps {
   tutors: Tutor[];
@@ -56,114 +64,62 @@ const TutorTable: React.FC<TutorTableProps> = ({
       </form>
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-lg border bg-background">
-        <table className="min-w-full text-sm table-auto">
-          <thead>
-            <tr className="bg-muted/70 text-xs uppercase tracking-wide text-black dark:text-white">
-              <th className="p-2 text-left font-semibold w-20">Ảnh</th>
-              <th className="p-2 text-left font-semibold">Giáo viên</th>
-              <th className="p-2 text-center font-semibold w-28">Hành động</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="rounded-lg border bg-background">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted hover:bg-muted">
+              <TableHead className="font-semibold">Ảnh</TableHead>
+              <TableHead className="font-semibold">Tên</TableHead>
+              <TableHead className="font-semibold">Chuyên môn</TableHead>
+              <TableHead className="font-semibold">Giới thiệu</TableHead>
+              <TableHead className="font-semibold">Hành động</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {tutors.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="text-center py-8 text-muted-foreground">
+              <TableRow>
+                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                   Không có giáo viên nào.
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : (
               tutors.map(tutor => (
-                <tr
-                  key={tutor.id}
-                  className="border-b last:border-0 hover:bg-accent/30 transition-colors group"
-                >
-                  <td className="p-2 align-top">
+                <TableRow key={tutor.id} className="hover:bg-accent/40">
+                  <TableCell>
                     <img
                       src={tutor.imageUrl}
                       alt={tutor.name}
-                      className="h-12 w-12 object-cover rounded-md border shadow-sm group-hover:shadow"
-                      onError={e => {
-                        e.currentTarget.src = '/placeholder-image.jpg';
-                      }}
+                      className="h-12 w-12 object-cover rounded-md border"
                     />
-                  </td>
-                  <td className="p-2 align-top">
-                    <div className="space-y-1 max-w-3xl">
-                      <p
-                        className="font-semibold text-base leading-snug text-black dark:text-white"
-                        title={tutor.name}
-                      >
-                        {tutor.name}
-                      </p>
-                      {tutor.specialty && (
-                        <p
-                          className="text-xs text-muted-foreground line-clamp-1"
-                          title={tutor.specialty}
-                        >
-                          {tutor.specialty}
-                        </p>
-                      )}
-                      {tutor.bio && (
-                        <p className="text-xs line-clamp-2 text-foreground/90" title={tutor.bio}>
-                          {tutor.bio}
-                        </p>
-                      )}
-                    </div>
-                  </td>
-                  <td className="p-2 align-top text-center">
-                    <div className="flex items-start justify-center gap-1">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 w-7 p-0 flex items-center justify-center"
-                        onClick={() => onEdit(tutor)}
-                        title="Sửa"
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        className="h-7 w-7 p-0 flex items-center justify-center"
-                        onClick={() => onDelete(tutor)}
-                        title="Xóa"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                  <TableCell className="font-semibold text-foreground text-base line-clamp-2">
+                    {tutor.name}
+                  </TableCell>
+                  <TableCell className="text-foreground">{tutor.specialty}</TableCell>
+                  <TableCell className="text-foreground line-clamp-2 max-w-xs">
+                    {tutor.bio}
+                  </TableCell>
+                  <TableCell className="space-x-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-foreground"
+                      onClick={() => onEdit(tutor)}
+                    >
+                      Sửa
+                    </Button>
+                    <Button variant="destructive" size="sm" onClick={() => onDelete(tutor)}>
+                      Xóa
+                    </Button>
+                  </TableCell>
+                </TableRow>
               ))
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
-      {/* Pagination */}
-      <div className="flex justify-end items-center gap-2 mt-4">
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-foreground"
-          onClick={() => onPageChange(page - 1)}
-          disabled={page === 1}
-        >
-          Trước
-        </Button>
-        <span className="text-sm text-muted-foreground">
-          Trang {page} / {totalPages}
-        </span>
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-foreground"
-          onClick={() => onPageChange(page + 1)}
-          disabled={page === totalPages}
-        >
-          Sau
-        </Button>
-      </div>
+      <TablePagination page={page} totalPages={totalPages} onPageChange={onPageChange} />
     </div>
   );
 };

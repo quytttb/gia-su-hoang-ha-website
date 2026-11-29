@@ -1,11 +1,11 @@
 import React from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '../../../lib/utils';
 import { Button } from '../../ui/button';
 import { Bell, Settings, LogOut, User, Moon, Sun, Mail, Clock, RefreshCcw } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
-import { useTheme } from '../../../contexts/ThemeContext';
-import { useNotificationContext } from '../../../contexts/NotificationContext';
+import { useThemeStore } from '@/stores/useThemeStore';
+import { useNotificationStore } from '@/stores/useNotificationStore';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,17 +33,19 @@ const routeTitles: Record<string, string> = {
 
 const PanelHeader: React.FC<PanelHeaderProps> = ({ className }) => {
   const { user, signOut } = useAuth();
-  const { theme, toggleTheme } = useTheme();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { newMessagesCount, recentMessages } = useNotificationContext();
+  const resolvedTheme = useThemeStore(state => state.resolvedTheme);
+  const toggleTheme = useThemeStore(state => state.toggleTheme);
+  const router = useRouter();
+  const pathname = usePathname() ?? '/panel';
+  const newMessagesCount = useNotificationStore(state => state.newMessagesCount);
+  const recentMessages = useNotificationStore(state => state.recentMessages);
 
-  const currentTitle = routeTitles[location.pathname] || 'Dashboard';
+  const currentTitle = routeTitles[pathname] || 'Dashboard';
 
   const handleSignOut = async () => {
     try {
       await signOut();
-      navigate('/login');
+      router.push('/login');
     } catch (error) {
       console.error('Error signing out:', error);
     }
@@ -51,9 +53,9 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({ className }) => {
 
   const handleNotificationClick = (messageId?: string) => {
     if (messageId) {
-      navigate(`/panel/inquiries?messageId=${messageId}`);
+      router.push(`/panel/inquiries?messageId=${messageId}`);
     } else {
-      navigate('/panel/inquiries');
+      router.push('/panel/inquiries');
     }
   };
 
@@ -75,12 +77,8 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({ className }) => {
   };
 
   return (
-    <header
-      className={cn('flex items-center justify-between px-6 py-4 bg-card border-b', className)}
-    >
-      <div className="flex items-center space-x-4">
-        <h1 className="text-xl font-semibold text-foreground">{currentTitle}</h1>
-      </div>
+    <div className={cn('flex flex-1 items-center justify-between', className)}>
+      <h1 className="text-xl font-semibold text-foreground">{currentTitle}</h1>
 
       <div className="flex items-center space-x-2 sm:space-x-4">
         {/* Notifications */}
@@ -155,7 +153,7 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({ className }) => {
 
         {/* Theme Toggle */}
         <Button variant="ghost" size="icon" onClick={toggleTheme}>
-          {theme === 'dark' ? (
+          {resolvedTheme === 'dark' ? (
             <Sun className="h-5 w-5 text-foreground" />
           ) : (
             <Moon className="h-5 w-5 text-foreground" />
@@ -199,7 +197,7 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({ className }) => {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-    </header>
+    </div>
   );
 };
 

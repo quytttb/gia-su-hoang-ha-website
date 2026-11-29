@@ -1,288 +1,164 @@
-import {
-     signInWithEmailAndPassword,
-     createUserWithEmailAndPassword,
-     signOut,
-     sendPasswordResetEmail,
-     updateProfile,
-     User as FirebaseUser,
-     onAuthStateChanged,
-     updatePassword,
-     Auth,
-} from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp, Firestore } from 'firebase/firestore';
-import { auth, db } from '../config/firebase';
-import {
-     User,
-     LoginCredentials,
-     RegisterData,
-     UserRole,
-     ROLE_PERMISSIONS
-} from '../types/auth';
+import { createClient } from '@/lib/supabase/client';
+import { getUserProfile, syncUserOnLogin, updateUserProfile } from '@/actions/auth';
+import { User, LoginCredentials, RegisterData, UserRole } from '../types/auth';
 
-// Collection names
-const USERS_COLLECTION = 'users';
-
-// Authentication service class
 export class AuthService {
-     // Sign in with email and password
-     static async signIn(credentials: LoginCredentials): Promise<User> {
-          try {
-               if (!auth) throw new Error('Firebase auth not initialized');
-               if (!db) throw new Error('Firebase firestore not initialized');
+  private static getSupabase() {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      throw new Error('Supabase chưa được cấu hình');
+    }
+    return createClient();
+  }
 
-               const { email, password } = credentials;
-               const userCredential = await signInWithEmailAndPassword(auth as Auth, email, password);
-               const firebaseUser = userCredential.user;
+  static async signIn(credentials: LoginCredentials): Promise<User> {
+    try {
+      const supabase = this.getSupabase();
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: credentials.email,
+        password: credentials.password,
+      });
 
-               // Get user profile from Firestore
-               const userDoc = await getDoc(doc(db as Firestore, USERS_COLLECTION, firebaseUser.uid));
+      if (error) throw error;
+      if (!data.user) throw new Error('Đăng nhập thất bại');
 
-               if (!userDoc.exists()) {
-                    throw new Error('User profile not found');
-               }
+      const user = await syncUserOnLogin();
 
-               const userData = userDoc.data();
-               const user: User = {
-                    uid: firebaseUser.uid,
-                    email: firebaseUser.email!,
-                    name: userData.name,
-                    role: userData.role,
-                    phone: userData.phone,
-                    avatar: userData.avatar,
-                    createdAt: userData.createdAt?.toDate(),
-                    lastLogin: new Date(),
-                    isActive: userData.isActive ?? true,
-                    permissions: ROLE_PERMISSIONS[userData.role] || [],
-               };
+      if (!user) throw new Error('Không thể tải thông tin người dùng');
+      if (!user.isActive) {
+        await supabase.auth.signOut();
+        throw new Error('Tài khoản đã bị vô hiệu hóa');
+      }
 
-               // Update last login
-               await updateDoc(doc(db as Firestore, USERS_COLLECTION, firebaseUser.uid), {
-                    lastLogin: serverTimestamp(),
-               });
+      return user;
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Đăng nhập thất bại';
+      throw new Error(this.getAuthErrorMessage(message));
+    }
+  }
 
-               return user;
-          } catch (error: any) {
-               throw new Error(this.getAuthErrorMessage(error.code));
-          }
-     }
+  static async register(data: RegisterData): Promise<User | null> {
+    try {
+      const supabase = this.getSupabase();
+      const { email, password, name } = data;
 
-     // Register new user
-     static async register(data: RegisterData): Promise<User> {
-          try {
-               if (!auth) throw new Error('Firebase auth not initialized');
-               if (!db) throw new Error('Firebase firestore not initialized');
+      const { data: authData, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { name } },
+      });
 
-               const { email, password, name, phone, role = 'user' } = data;
+      if (error) throw error;
+      if (!authData.user) throw new Error('Đăng ký thất bại');
 
-               // Create Firebase user
-               const userCredential = await createUserWithEmailAndPassword(auth as Auth, email, password);
-               const firebaseUser = userCredential.user;
+      // Nếu Supabase yêu cầu xác nhận email, phiên chưa sẵn sàng ngay sau khi
+      // đăng ký; hồ sơ sẽ được tạo khi người dùng xác thực qua email (hoặc sau
+      // khi đăng nhập), vì vậy không coi đây là lỗi.
+      return await syncUserOnLogin();
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Đăng ký thất bại';
+      throw new Error(this.getAuthErrorMessage(message));
+    }
+  }
 
-               // Update Firebase profile
-               await updateProfile(firebaseUser, {
-                    displayName: name,
-               });
+  static async signOut(): Promise<void> {
+    const supabase = this.getSupabase();
+    const { error } = await supabase.auth.signOut();
+    if (error) throw new Error('Failed to sign out');
+  }
 
-               // Create user document in Firestore
-               const user: User = {
-                    uid: firebaseUser.uid,
-                    email: firebaseUser.email!,
-                    name,
-                    role,
-                    phone,
-                    createdAt: new Date(),
-                    lastLogin: new Date(),
-                    isActive: true,
-                    permissions: ROLE_PERMISSIONS[role] || [],
-               };
+  static async resetPassword(email: string): Promise<void> {
+    const supabase = this.getSupabase();
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) throw new Error(this.getAuthErrorMessage(error.message));
+  }
 
-               await setDoc(doc(db as Firestore, USERS_COLLECTION, firebaseUser.uid), {
-                    ...user,
-                    createdAt: serverTimestamp(),
-                    lastLogin: serverTimestamp(),
-               });
+  static async updatePassword(newPassword: string): Promise<void> {
+    const supabase = this.getSupabase();
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw new Error(this.getAuthErrorMessage(error.message));
+  }
 
-               return user;
-          } catch (error: any) {
-               throw new Error(this.getAuthErrorMessage(error.code));
-          }
-     }
+  static async getCurrentUser(): Promise<User | null> {
+    try {
+      const supabase = this.getSupabase();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return null;
+      return getUserProfile();
+    } catch {
+      return null;
+    }
+  }
 
-     // Sign out
-     static async signOut(): Promise<void> {
-          try {
-               if (!auth) throw new Error('Firebase auth not initialized');
+  static async updateProfile(
+    updates: Partial<Pick<User, 'name' | 'phone' | 'avatar'>>
+  ): Promise<void> {
+    const ok = await updateUserProfile(updates);
+    if (!ok) throw new Error('Failed to update profile');
 
-               await signOut(auth as Auth);
-          } catch (error: any) {
-               console.error('Sign out error:', error);
-               throw new Error('Failed to sign out');
-          }
-     }
+    if (updates.name) {
+      const supabase = this.getSupabase();
+      await supabase.auth.updateUser({ data: { name: updates.name } });
+    }
+  }
 
-     // Send password reset email
-     static async resetPassword(email: string): Promise<void> {
-          try {
-               if (!auth) throw new Error('Firebase auth not initialized');
+  static hasPermission(user: User | null, permission: string): boolean {
+    if (!user?.permissions) return false;
+    return user.permissions.includes(permission);
+  }
 
-               await sendPasswordResetEmail(auth as Auth, email);
-          } catch (error: any) {
-               throw new Error(this.getAuthErrorMessage(error.code));
-          }
-     }
+  static hasRole(user: User | null, role: UserRole): boolean {
+    return user?.role === role;
+  }
 
-     // Update user password
-     static async updatePassword(newPassword: string): Promise<void> {
-          try {
-               if (!auth) throw new Error('Firebase auth not initialized');
+  static hasAnyRole(user: User | null, roles: UserRole[]): boolean {
+    if (!user) return false;
+    return roles.includes(user.role);
+  }
 
-               const user = auth.currentUser;
-               if (!user) {
-                    throw new Error('No authenticated user');
-               }
-               await updatePassword(user, newPassword);
-          } catch (error: any) {
-               throw new Error(this.getAuthErrorMessage(error.code));
-          }
-     }
+  static onAuthStateChanged(callback: (user: User | null) => void): () => void {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      callback(null);
+      return () => {};
+    }
 
-     // Get current user profile
-     static async getCurrentUser(): Promise<User | null> {
-          try {
-               if (!auth) return null;
+    const supabase = createClient();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session?.user) {
+        try {
+          const user = await getUserProfile();
+          callback(user);
+        } catch {
+          callback(null);
+        }
+      } else {
+        callback(null);
+      }
+    });
 
-               const firebaseUser = auth.currentUser;
-               if (!firebaseUser) {
-                    return null;
-               }
+    return () => subscription.unsubscribe();
+  }
 
-               const userDoc = await getDoc(doc(db as Firestore, USERS_COLLECTION, firebaseUser.uid));
-               if (!userDoc.exists()) {
-                    return null;
-               }
-
-               const userData = userDoc.data();
-               return {
-                    uid: firebaseUser.uid,
-                    email: firebaseUser.email!,
-                    name: userData.name,
-                    role: userData.role,
-                    phone: userData.phone,
-                    avatar: userData.avatar,
-                    createdAt: userData.createdAt?.toDate(),
-                    lastLogin: userData.lastLogin?.toDate(),
-                    isActive: userData.isActive ?? true,
-                    permissions: ROLE_PERMISSIONS[userData.role] || [],
-               };
-          } catch (error) {
-               console.error('Error getting current user:', error);
-               return null;
-          }
-     }
-
-     // Update user profile
-     static async updateProfile(uid: string, updates: Partial<User>): Promise<void> {
-          try {
-               if (!db) throw new Error('Firebase firestore not initialized');
-
-               const userRef = doc(db as Firestore, USERS_COLLECTION, uid);
-               await updateDoc(userRef, {
-                    ...updates,
-                    updatedAt: serverTimestamp(),
-               });
-
-               // Update Firebase profile if name changed
-               if (updates.name && auth && auth.currentUser) {
-                    await updateProfile(auth.currentUser, {
-                         displayName: updates.name,
-                    });
-               }
-          } catch (error: any) {
-               console.error('Error updating profile:', error);
-               throw new Error('Failed to update profile');
-          }
-     }
-
-     // Check if user has permission
-     static hasPermission(user: User | null, permission: string): boolean {
-          if (!user || !user.permissions) {
-               return false;
-          }
-          return user.permissions.includes(permission);
-     }
-
-     // Check if user has role
-     static hasRole(user: User | null, role: UserRole): boolean {
-          if (!user) {
-               return false;
-          }
-          return user.role === role;
-     }
-
-     // Check if user has any of the specified roles
-     static hasAnyRole(user: User | null, roles: UserRole[]): boolean {
-          if (!user) {
-               return false;
-          }
-          return roles.includes(user.role);
-     }
-
-     // Listen to auth state changes
-     static onAuthStateChanged(callback: (user: User | null) => void): () => void {
-          if (!auth || !db) {
-               callback(null);
-               return () => { };
-          }
-
-          return onAuthStateChanged(auth as Auth, async (firebaseUser: FirebaseUser | null) => {
-               if (firebaseUser) {
-                    try {
-                         const user = await this.getCurrentUser();
-                         callback(user);
-                    } catch (error) {
-                         console.error('Error in auth state change:', error);
-                         callback(null);
-                    }
-               } else {
-                    callback(null);
-               }
-          });
-     }
-
-     // Create admin user (for initial setup)
-     static async createAdminUser(email: string, password: string, name: string): Promise<User> {
-          const adminData: RegisterData = {
-               email,
-               password,
-               name,
-               role: 'admin',
-          };
-          return this.register(adminData);
-     }
-
-     // Get user-friendly error messages
-     private static getAuthErrorMessage(errorCode: string): string {
-          switch (errorCode) {
-               case 'auth/user-not-found':
-                    return 'Không tìm thấy tài khoản với email này';
-               case 'auth/wrong-password':
-                    return 'Mật khẩu không chính xác';
-               case 'auth/email-already-in-use':
-                    return 'Email này đã được sử dụng';
-               case 'auth/weak-password':
-                    return 'Mật khẩu quá yếu (tối thiểu 6 ký tự)';
-               case 'auth/invalid-email':
-                    return 'Email không hợp lệ';
-               case 'auth/user-disabled':
-                    return 'Tài khoản đã bị vô hiệu hóa';
-               case 'auth/too-many-requests':
-                    return 'Quá nhiều lần thử. Vui lòng thử lại sau';
-               case 'auth/network-request-failed':
-                    return 'Lỗi kết nối mạng';
-               default:
-                    return 'Đã xảy ra lỗi. Vui lòng thử lại';
-          }
-     }
+  private static getAuthErrorMessage(errorCode: string): string {
+    if (errorCode.includes('Invalid login credentials')) {
+      return 'Email hoặc mật khẩu không chính xác';
+    }
+    switch (errorCode) {
+      case 'User not found':
+        return 'Không tìm thấy tài khoản với email này';
+      case 'User already registered':
+        return 'Email này đã được sử dụng';
+      case 'Password should be at least 6 characters':
+        return 'Mật khẩu quá yếu (tối thiểu 6 ký tự)';
+      default:
+        return errorCode || 'Đã xảy ra lỗi. Vui lòng thử lại';
+    }
+  }
 }
 
-export default AuthService; 
+export default AuthService;

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Banner } from '../../../types';
 import { Button } from '../../ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '../../ui/switch';
 import {
   Dialog,
   DialogContent,
@@ -10,6 +12,14 @@ import {
   DialogTitle,
 } from '../../ui/dialog';
 import { Edit, Trash2, Eye, EyeOff, GripVertical, ExternalLink } from 'lucide-react';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 interface BannerListProps {
   banners: Banner[];
@@ -89,7 +99,15 @@ const BannerList: React.FC<BannerListProps> = ({
     setDraggedItem(null);
   };
 
-  // removed updatedAt column -> formatDate no longer needed
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('vi-VN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
 
   if (banners.length === 0) {
     return (
@@ -103,124 +121,97 @@ const BannerList: React.FC<BannerListProps> = ({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border bg-background">
-      <table className="min-w-full text-sm table-auto">
-        <thead>
-          <tr className="bg-muted/70 text-xs uppercase tracking-wide text-black dark:text-white">
-            <th className="p-2 text-left font-semibold w-20">Thứ tự</th>
-            <th className="p-2 text-left font-semibold w-40">Hình ảnh</th>
-            <th className="p-2 text-left font-semibold">Tiêu đề</th>
-            <th className="p-2 font-semibold text-center w-32">Trạng thái</th>
-            <th className="p-2 font-semibold text-center w-32">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody>
+    <div className="rounded-lg border bg-background">
+      <Table>
+        <TableHeader>
+          <TableRow className="bg-muted hover:bg-muted">
+            <TableHead className="font-semibold">Thứ tự</TableHead>
+            <TableHead className="font-semibold">Hình ảnh</TableHead>
+            <TableHead className="font-semibold">Tiêu đề</TableHead>
+            <TableHead className="font-semibold">Trạng thái</TableHead>
+            <TableHead className="font-semibold">Cập nhật</TableHead>
+            <TableHead className="font-semibold">Thao tác</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {banners
             .sort((a, b) => a.order - b.order)
             .map(banner => (
-              <tr
+              <TableRow
                 key={banner.id}
-                className="border-b last:border-0 hover:bg-accent/30 transition-colors group"
+                className="hover:bg-accent/40"
                 draggable
                 onDragStart={e => handleDragStart(e, banner)}
                 onDragOver={handleDragOver}
                 onDrop={e => handleDrop(e, banner)}
               >
-                <td className="p-2 align-middle">
-                  <div className="flex items-center gap-2">
-                    <GripVertical
-                      className="h-4 w-4 text-muted-foreground cursor-grab active:cursor-grabbing opacity-60 group-hover:opacity-100"
-                      aria-label="Kéo để sắp xếp"
-                      role="button"
-                      aria-grabbed={false}
-                    />
-                    <span className="font-medium" title={`Thứ tự: ${banner.order}`}>
-                      {banner.order}
-                    </span>
+                <TableCell>
+                  <div className="flex items-center space-x-2">
+                    <GripVertical className="h-4 w-4 text-muted-foreground cursor-grab" />
+                    <span className="font-medium text-foreground">{banner.order}</span>
                   </div>
-                </td>
-                <td className="p-2 align-middle">
+                </TableCell>
+                <TableCell>
                   <img
                     src={banner.imageUrl}
                     alt={banner.title}
-                    className="w-24 h-14 object-cover rounded-md border shadow-sm group-hover:shadow"
+                    className="w-16 h-10 object-cover rounded border"
                     onError={e => {
                       e.currentTarget.src = '/placeholder-image.jpg';
                     }}
                   />
-                </td>
-                <td className="p-2 align-middle">
-                  <div className="space-y-1">
-                    <p className="font-semibold leading-snug text-black dark:text-white line-clamp-2">
+                </TableCell>
+                <TableCell>
+                  <div>
+                    <p className="font-semibold text-foreground text-base line-clamp-2">
                       {banner.title}
                     </p>
-                    {banner.subtitle && (
-                      <p className="text-xs leading-snug opacity-70 line-clamp-1">
-                        {banner.subtitle}
-                      </p>
-                    )}
+                    <p className="text-sm text-muted-foreground line-clamp-1">{banner.subtitle}</p>
                     {banner.link && (
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <ExternalLink className="h-3 w-3 opacity-60" />
-                        <span
-                          className="text-[11px] underline break-all opacity-70 max-w-[260px] line-clamp-1"
-                          title={banner.link}
-                        >
-                          {banner.link}
-                        </span>
+                      <div className="flex items-center mt-1">
+                        <ExternalLink className="h-3 w-3 mr-1 text-muted-foreground" />
+                        <span className="text-xs text-muted-foreground">{banner.link}</span>
                       </div>
                     )}
                   </div>
-                </td>
-                <td className="p-2 align-middle text-center">
-                  <button
-                    type="button"
-                    onClick={() => onToggleActive(banner.id, !banner.isActive)}
-                    title={banner.isActive ? 'Nhấp để ẩn' : 'Nhấp để hiển thị'}
-                    className={
-                      'inline-flex items-center gap-1 h-7 px-3 text-xs font-semibold rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-green-500 ' +
-                      (banner.isActive
-                        ? 'bg-green-600 border-green-600 text-white hover:bg-green-600/90 dark:bg-green-400 dark:border-green-400 dark:text-black dark:hover:bg-green-400/90'
-                        : 'bg-gray-200 border-gray-300 text-gray-700 hover:bg-gray-300 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-600')
-                    }
-                  >
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center space-x-2">
+                    <Switch
+                      checked={banner.isActive}
+                      onCheckedChange={checked => onToggleActive(banner.id, checked)}
+                    />
                     {banner.isActive ? (
-                      <span className="flex items-center gap-1 text-white dark:text-black">
-                        <Eye className="h-3 w-3" /> Hiển thị
-                      </span>
+                      <Badge variant="success">
+                        <Eye className="h-4 w-4 mr-1 inline" /> Hiển thị
+                      </Badge>
                     ) : (
-                      <span className="flex items-center gap-1 text-gray-700 dark:text-gray-300">
-                        <EyeOff className="h-3 w-3" /> Ẩn
-                      </span>
+                      <Badge variant="secondary">
+                        <EyeOff className="h-4 w-4 mr-1 inline" /> Ẩn
+                      </Badge>
                     )}
-                  </button>
-                </td>
-                <td className="p-2 align-middle text-center">
-                  <div className="flex items-center justify-center gap-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-7 w-7 p-0 flex items-center justify-center"
-                      onClick={() => onEdit(banner)}
-                      title="Sửa"
-                    >
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      className="h-7 w-7 p-0 flex items-center justify-center"
-                      onClick={() => handleDeleteClick(banner)}
-                      title="Xóa"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
                   </div>
-                </td>
-              </tr>
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {banner.updatedAt ? formatDate(banner.updatedAt) : '-'}
+                </TableCell>
+                <TableCell className="space-x-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-foreground"
+                    onClick={() => onEdit(banner)}
+                  >
+                    <Edit className="h-4 w-4 mr-1" /> Sửa
+                  </Button>
+                  <Button variant="destructive" size="sm" onClick={() => handleDeleteClick(banner)}>
+                    <Trash2 className="h-4 w-4 mr-1" /> Xóa
+                  </Button>
+                </TableCell>
+              </TableRow>
             ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       {/* Xác nhận xóa */}
       <Dialog
         open={deleteConfirm.isOpen}

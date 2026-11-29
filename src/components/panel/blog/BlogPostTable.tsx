@@ -3,18 +3,30 @@ import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../ui/select';
 import { Badge } from '../../ui/badge';
+import StatusBadge from '@/components/shared/StatusBadge';
+import { blogPostStatusConfig } from '@/lib/ui/status-badges';
 import { format } from 'date-fns';
 import { Edit, Trash2, Star } from 'lucide-react';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import type { AdminPost } from '@/components/screens/panel/BlogPostsScreen';
+import type { ListAdminPostsOptions } from '@/data/blog';
 
 interface BlogPostTableProps {
-  posts: any[]; // BlogPost
-  onEdit: (post: any) => void;
-  onDelete: (post: any) => void;
+  posts: AdminPost[];
+  onEdit: (post: AdminPost) => void;
+  onDelete: (post: AdminPost) => void;
   onCreate: () => void;
   onLoadMore: () => void;
   hasMore: boolean;
   categories: { id: string; name: string }[];
-  onFilter: (f: { categoryId?: string; status?: string; search?: string }) => void;
+  onFilter: (filter: ListAdminPostsOptions) => void;
 }
 
 export const BlogPostTable: React.FC<BlogPostTableProps> = ({
@@ -35,7 +47,7 @@ export const BlogPostTable: React.FC<BlogPostTableProps> = ({
     onFilter({
       search: search || undefined,
       categoryId: categoryId === 'all' ? undefined : categoryId,
-      status: status === 'all' ? undefined : status,
+      status: status as ListAdminPostsOptions['status'],
     });
   };
 
@@ -45,7 +57,7 @@ export const BlogPostTable: React.FC<BlogPostTableProps> = ({
   };
 
   return (
-    <div className="space-y-4 text-black dark:text-white">
+    <div className="space-y-4 text-foreground">
       <div className="flex justify-between items-center">
         <h2 className="text-xl font-semibold">Bài viết Blog</h2>
         <Button onClick={onCreate}>+ Bài viết mới</Button>
@@ -95,34 +107,31 @@ export const BlogPostTable: React.FC<BlogPostTableProps> = ({
           Lọc
         </Button>
       </form>
-      <div className="overflow-x-auto border rounded-lg bg-background">
-        <table className="min-w-full text-sm table-auto text-black dark:text-white">
-          <thead>
-            <tr className="bg-muted/70 text-xs uppercase tracking-wide text-black dark:text-white">
-              <th className="p-2 text-left font-semibold w-24">Ảnh</th>
-              <th className="p-2 text-left font-semibold">Bài viết</th>
-              <th className="p-2 text-center font-semibold w-24">Chủ đề</th>
-              <th className="p-2 text-center font-semibold w-28">Trạng thái</th>
-              <th className="p-2 text-center font-semibold w-28">Nổi bật</th>
-              <th className="p-2 text-center font-semibold w-20">Views</th>
-              <th className="p-2 text-center font-semibold w-24">Ngày</th>
-              <th className="p-2 text-center font-semibold w-28">Hành động</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="border rounded-lg bg-background">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/70 text-xs uppercase tracking-wide">
+              <TableHead className="font-semibold w-24">Ảnh</TableHead>
+              <TableHead className="font-semibold">Bài viết</TableHead>
+              <TableHead className="font-semibold text-center w-24">Chủ đề</TableHead>
+              <TableHead className="font-semibold text-center w-28">Trạng thái</TableHead>
+              <TableHead className="font-semibold text-center w-28">Nổi bật</TableHead>
+              <TableHead className="font-semibold text-center w-20">Views</TableHead>
+              <TableHead className="font-semibold text-center w-24">Ngày</TableHead>
+              <TableHead className="font-semibold text-center w-28">Hành động</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {posts.length === 0 && (
-              <tr>
-                <td colSpan={8} className="text-center p-6 text-muted-foreground">
+              <TableRow>
+                <TableCell colSpan={8} className="text-center p-6 text-muted-foreground">
                   Chưa có bài viết
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
             {posts.map(p => (
-              <tr
-                key={p.id}
-                className="border-b last:border-0 hover:bg-accent/30 transition-colors group"
-              >
-                <td className="p-2 align-top">
+              <TableRow key={p.id} className="hover:bg-accent/30 group">
+                <TableCell className="align-top">
                   {p.coverImage?.url ? (
                     <img
                       src={p.coverImage.url}
@@ -134,23 +143,20 @@ export const BlogPostTable: React.FC<BlogPostTableProps> = ({
                   ) : (
                     <div className="h-12 w-16 bg-muted rounded-md border" />
                   )}
-                </td>
-                <td className="p-2 align-top max-w-lg">
+                </TableCell>
+                <TableCell className="align-top max-w-lg">
                   <div className="space-y-1">
                     <p
-                      className="font-semibold leading-snug text-black dark:text-white line-clamp-2"
+                      className="font-semibold leading-snug text-foreground line-clamp-2"
                       title={p.title}
                     >
                       {p.title}
                     </p>
-                    <p
-                      className="text-xs text-black/60 dark:text-white/60 line-clamp-1"
-                      title={p.slug}
-                    >
+                    <p className="text-xs text-muted-foreground line-clamp-1" title={p.slug}>
                       {p.slug}
                     </p>
                     <div className="flex flex-wrap gap-1">
-                      {(p.tags || []).slice(0, 3).map((t: string) => (
+                      {p.tags.slice(0, 3).map(t => (
                         <Badge key={t} variant="secondary" className="text-[10px]">
                           {t}
                         </Badge>
@@ -162,44 +168,43 @@ export const BlogPostTable: React.FC<BlogPostTableProps> = ({
                       )}
                     </div>
                   </div>
-                </td>
-                <td className="p-2 align-top text-center text-xs font-medium">
+                </TableCell>
+                <TableCell className="align-top text-center text-xs font-medium">
                   {p.categoryId || '-'}
-                </td>
-                <td className="p-2 align-top text-center min-w-[7rem]">
-                  {p.status === 'published' ? (
-                    <span className="inline-block px-2 py-0.5 text-[11px] rounded-full bg-green-600 text-white dark:bg-green-500 dark:text-black">
-                      Xuất bản
-                    </span>
-                  ) : p.status === 'draft' ? (
-                    <span className="inline-block px-2 py-0.5 text-[11px] rounded-full bg-gray-300 text-gray-700 dark:bg-gray-700 dark:text-gray-300">
-                      Nháp
-                    </span>
+                </TableCell>
+                <TableCell className="align-top text-center min-w-[7rem]">
+                  {(['published', 'draft', 'archived'] as const).includes(p.status) ? (
+                    <StatusBadge
+                      label={
+                        blogPostStatusConfig[p.status as 'draft' | 'published' | 'archived'].label
+                      }
+                      variant={
+                        blogPostStatusConfig[p.status as 'draft' | 'published' | 'archived'].variant
+                      }
+                      className="text-[11px]"
+                    />
                   ) : (
-                    <span className="inline-block px-2 py-0.5 text-[11px] rounded-full bg-red-500 text-white dark:bg-red-600">
-                      Lưu trữ
-                    </span>
+                    <Badge variant="secondary" className="text-[11px]">
+                      {p.status}
+                    </Badge>
                   )}
-                </td>
-                <td className="p-2 align-top text-center">
+                </TableCell>
+                <TableCell className="align-top text-center">
                   {p.featured ? (
-                    <span
-                      className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-full bg-yellow-400 text-black dark:bg-yellow-600 dark:text-black"
-                      title="Bài viết nổi bật"
-                    >
+                    <Badge variant="warning" className="text-[11px]" title="Bài viết nổi bật">
                       <Star className="h-3 w-3" /> Có
-                    </span>
+                    </Badge>
                   ) : (
                     <span className="text-xs text-muted-foreground">-</span>
                   )}
-                </td>
-                <td className="p-2 align-top text-center font-medium">{p.viewCount || 0}</td>
-                <td className="p-2 align-top text-center text-[11px]">
-                  {p.publishedAt?.seconds
-                    ? format(new Date(p.publishedAt.seconds * 1000), 'dd/MM/yyyy')
-                    : '-'}
-                </td>
-                <td className="p-2 align-top text-center">
+                </TableCell>
+                <TableCell className="align-top text-center font-medium">
+                  {p.viewCount || 0}
+                </TableCell>
+                <TableCell className="align-top text-center text-[11px]">
+                  {p.publishedAt ? format(new Date(p.publishedAt), 'dd/MM/yyyy') : '-'}
+                </TableCell>
+                <TableCell className="align-top text-center">
                   <div className="flex items-start justify-center gap-1">
                     <Button
                       size="sm"
@@ -220,11 +225,11 @@ export const BlogPostTable: React.FC<BlogPostTableProps> = ({
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {hasMore && (
         <div className="flex justify-center">
