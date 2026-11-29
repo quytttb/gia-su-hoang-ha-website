@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 // (Legacy BlogPost type retained elsewhere; not needed directly here)
 import { blogCategories } from '../../constants/blogData';
 import { Card, CardContent, CardHeader } from '../ui/card';
@@ -44,9 +44,9 @@ const BlogCard: React.FC<BlogCardProps> = ({ post, variant = 'default', classNam
 
   if (variant === 'featured') {
     return (
-      <Link to={`/blog/${encodeURIComponent(linkParam)}`} className={className}>
+      <Link href={`/blog/${encodeURIComponent(linkParam)}`} className={className}>
         <Card
-          className={`${baseCardClasses} h-full bg-gradient-to-br from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 border-2 border-primary/20 hover:border-primary/40`}
+          className={`${baseCardClasses} h-full bg-gradient-to-br from-card to-muted border-2 border-primary/20 hover:border-primary/40`}
         >
           <div className="aspect-video relative overflow-hidden">
             <img
@@ -124,7 +124,7 @@ const BlogCard: React.FC<BlogCardProps> = ({ post, variant = 'default', classNam
 
   if (variant === 'compact') {
     return (
-      <Link to={`/blog/${encodeURIComponent(linkParam)}`} className={className}>
+      <Link href={`/blog/${encodeURIComponent(linkParam)}`} className={className}>
         <Card className={`${baseCardClasses} h-full`}>
           <div className="flex gap-3 p-3">
             <div className="flex-shrink-0 w-20 h-14 rounded-md overflow-hidden">
@@ -167,7 +167,7 @@ const BlogCard: React.FC<BlogCardProps> = ({ post, variant = 'default', classNam
 
   // Default variant
   return (
-    <Link to={`/blog/${encodeURIComponent(linkParam)}`} className={className}>
+    <Link href={`/blog/${encodeURIComponent(linkParam)}`} className={className}>
       <Card className={`${baseCardClasses} h-full`}>
         <div className="aspect-video relative overflow-hidden">
           <img

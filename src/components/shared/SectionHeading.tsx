@@ -1,18 +1,53 @@
 import React from 'react';
+import { cn } from '@/lib/utils';
 
-interface SectionHeadingProps {
+interface SectionHeadingProps extends React.HTMLAttributes<HTMLDivElement> {
   title: string;
-  subtitle?: string;
-  centered?: boolean;
-  id?: string;
+  description?: string;
+  variant?: 'default' | 'centered' | 'left';
+  accent?: boolean;
 }
 
-const SectionHeading: React.FC<SectionHeadingProps> = ({ title, subtitle, centered = true, id }) => {
+const SectionHeading: React.FC<SectionHeadingProps> = ({
+  title,
+  description,
+  variant = 'centered',
+  accent = true,
+  className,
+  id,
+  ...props
+}) => {
   return (
-    <div className={`mb-10 ${centered ? 'text-center' : ''}`}>
-      <h2 id={id} className="text-3xl font-bold text-gray-800 dark:text-gray-200 mb-3">{title}</h2>
-      {subtitle && <p className="text-gray-600 dark:text-gray-400 max-w-3xl mx-auto">{subtitle}</p>}
-      <div className={`h-1 w-20 bg-primary dark:bg-primary-400 mt-4 ${centered ? 'mx-auto' : ''}`}></div>
+    <div
+      className={cn('mb-10', variant === 'centered' ? 'text-center' : 'text-left', className)}
+      {...props}
+    >
+      <h2
+        id={id}
+        className={cn('text-2xl md:text-3xl font-bold text-foreground mb-3 tracking-tight')}
+      >
+        {title}
+      </h2>
+
+      {description && (
+        <p
+          className={cn(
+            'text-muted-foreground text-base md:text-lg',
+            variant === 'centered' ? 'max-w-3xl mx-auto' : 'max-w-3xl'
+          )}
+        >
+          {description}
+        </p>
+      )}
+
+      {accent && (
+        <div
+          className={cn(
+            'h-1.5 w-20 bg-primary mt-4 rounded-full',
+            variant === 'centered' ? 'mx-auto' : ''
+          )}
+        />
+      )}
     </div>
   );
 };

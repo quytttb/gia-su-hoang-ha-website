@@ -1,4 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Banner as BannerType } from '../../types';
 
 interface BannerProps {
@@ -12,9 +14,7 @@ const Banner = ({ banners, autoplay = true, interval = 8000 }: BannerProps) => {
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Filter only active banners and sort by order
-  const activeBanners = banners
-    .filter(banner => banner.isActive)
-    .sort((a, b) => a.order - b.order);
+  const activeBanners = banners.filter(banner => banner.isActive).sort((a, b) => a.order - b.order);
 
   // Function to reset and start timer
   const resetTimer = useCallback(() => {
@@ -111,7 +111,7 @@ const Banner = ({ banners, autoplay = true, interval = 8000 }: BannerProps) => {
 
   return (
     <div
-      className="relative overflow-hidden h-[400px]"
+      className="relative overflow-hidden aspect-[16/6] min-h-[300px] max-h-[500px]"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -128,9 +128,9 @@ const Banner = ({ banners, autoplay = true, interval = 8000 }: BannerProps) => {
         {activeBanners.map(banner => (
           <div key={banner.id} className="w-full flex-shrink-0">
             <div
-              className="h-[400px] bg-cover bg-center relative"
+              className="w-full h-full aspect-[16/6] min-h-[300px] max-h-[500px] bg-cover bg-center relative"
               style={{
-                backgroundImage: `url(${banner.imageUrl})`
+                backgroundImage: `url(${banner.imageUrl})`,
               }}
             >
               {/* Chỉ hiển thị overlay khi có tiêu đề, phụ đề hoặc link */}
@@ -139,22 +139,19 @@ const Banner = ({ banners, autoplay = true, interval = 8000 }: BannerProps) => {
                   <div className="text-center p-4 max-w-3xl">
                     <div className="inline-block bg-black/40 backdrop-blur-sm rounded-xl px-6 py-4">
                       {banner.title && (
-                        <h2 className="text-4xl md:text-5xl font-extrabold mb-4 text-white drop-shadow-2xl" style={{ textShadow: '0 2px 16px #000, 0 1px 0 #222' }}>
+                        <h2 className="text-4xl md:text-5xl font-extrabold mb-4 text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.8)]">
                           {banner.title}
                         </h2>
                       )}
                       {banner.subtitle && (
-                        <p className="text-xl md:text-2xl mb-6 text-white/95 drop-shadow-xl font-semibold" style={{ textShadow: '0 2px 12px #000, 0 1px 0 #222' }}>
+                        <p className="text-xl md:text-2xl mb-6 text-white/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] font-semibold">
                           {banner.subtitle}
                         </p>
                       )}
                       {banner.link && (
-                        <a
-                          href={banner.link}
-                          className="bg-primary hover:bg-primary-dark text-white px-8 py-3 rounded-xl font-semibold transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105 inline-block"
-                        >
-                          Xem thêm
-                        </a>
+                        <Button asChild size="lg" className="shadow-lg hover:shadow-xl">
+                          <a href={banner.link}>Xem thêm</a>
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -168,39 +165,24 @@ const Banner = ({ banners, autoplay = true, interval = 8000 }: BannerProps) => {
       {/* Navigation Arrows */}
       {activeBanners.length > 1 && (
         <>
-          <button
-            className="absolute top-1/2 left-4 -translate-y-1/2 bg-black bg-opacity-50 text-white p-2 rounded-full"
+          <Button
+            variant="secondary"
+            size="icon"
+            className="absolute top-1/2 left-4 -translate-y-1/2 bg-background/80 hover:bg-background"
             onClick={handlePrev}
+            aria-label="Banner trước"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-6 w-6"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 19l-7-7 7-7"
-              />
-            </svg>
-          </button>
-          <button
-            className="absolute top-1/2 right-4 -translate-y-1/2 bg-black bg-opacity-50 text-white p-2 rounded-full"
+            <ChevronLeft className="h-6 w-6" />
+          </Button>
+          <Button
+            variant="secondary"
+            size="icon"
+            className="absolute top-1/2 right-4 -translate-y-1/2 bg-background/80 hover:bg-background"
             onClick={handleNext}
+            aria-label="Banner sau"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-6 w-6"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
+            <ChevronRight className="h-6 w-6" />
+          </Button>
         </>
       )}
 
@@ -208,11 +190,15 @@ const Banner = ({ banners, autoplay = true, interval = 8000 }: BannerProps) => {
       {activeBanners.length > 1 && (
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex space-x-2">
           {activeBanners.map((_, index) => (
-            <button
+            <Button
               key={index}
-              className={`w-3 h-3 rounded-full ${index === currentIndex ? 'bg-primary' : 'bg-white'
-                }`}
+              variant="ghost"
+              size="icon"
+              className={`w-3 h-3 rounded-full p-0 min-w-0 ${
+                index === currentIndex ? 'bg-primary' : 'bg-background'
+              }`}
               onClick={() => handleIndicatorClick(index)}
+              aria-label={`Chuyển đến banner ${index + 1}`}
             />
           ))}
         </div>
