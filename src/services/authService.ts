@@ -36,7 +36,7 @@ export class AuthService {
     }
   }
 
-  static async register(data: RegisterData): Promise<User> {
+  static async register(data: RegisterData): Promise<User | null> {
     try {
       const supabase = this.getSupabase();
       const { email, password, name } = data;
@@ -50,10 +50,10 @@ export class AuthService {
       if (error) throw error;
       if (!authData.user) throw new Error('Đăng ký thất bại');
 
-      const user = await syncUserOnLogin();
-
-      if (!user) throw new Error('Không thể tạo hồ sơ người dùng');
-      return user;
+      // Nếu Supabase yêu cầu xác nhận email, phiên chưa sẵn sàng ngay sau khi
+      // đăng ký; hồ sơ sẽ được tạo khi người dùng xác thực qua email (hoặc sau
+      // khi đăng nhập), vì vậy không coi đây là lỗi.
+      return await syncUserOnLogin();
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Đăng ký thất bại';
       throw new Error(this.getAuthErrorMessage(message));
@@ -69,7 +69,7 @@ export class AuthService {
   static async resetPassword(email: string): Promise<void> {
     const supabase = this.getSupabase();
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/login`,
+      redirectTo: `${window.location.origin}/reset-password`,
     });
     if (error) throw new Error(this.getAuthErrorMessage(error.message));
   }
