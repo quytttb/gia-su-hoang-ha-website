@@ -26,6 +26,7 @@ const LoginScreen: React.FC = () => {
   const searchParams = useSearchParams();
 
   const requestedFrom = searchParams?.get('from');
+  const justRegistered = searchParams?.get('registered') === '1';
   const from = requestedFrom?.startsWith('/panel') ? requestedFrom : '/panel';
 
   useEffect(() => {
@@ -142,14 +143,25 @@ const LoginScreen: React.FC = () => {
                 )}
               </Button>
 
-              <div className="text-center">
+              <div className="text-center space-y-2">
                 <Link href="/forgot-password" className="text-sm text-primary hover:underline">
                   Quên mật khẩu?
+                </Link>
+                <Link href="/register" className="text-sm text-primary hover:underline">
+                  Chưa có tài khoản? Đăng ký
                 </Link>
               </div>
             </form>
           </CardContent>
         </Card>
+
+        {justRegistered && (
+          <Alert>
+            <AlertDescription>
+              Đăng ký thành công! Vui lòng đăng nhập để bắt đầu sử dụng.
+            </AlertDescription>
+          </Alert>
+        )}
 
         <div className="text-center">
           <Link href="/" className="text-sm text-muted-foreground hover:text-foreground">
