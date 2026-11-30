@@ -2,58 +2,66 @@ import Link from 'next/link';
 import { Class } from '../../types';
 import { calculateDiscountedPrice, formatCurrency, hasValidDiscount } from '../../utils/helpers';
 import LazyImage from './LazyImage';
+import LinkPendingSpinner from './LinkPendingSpinner';
 import { trackClassView, trackUserEngagement } from '../../utils/analytics';
 import { trackClassViewEcommerce, trackAddToCart } from '../../utils/ecommerce';
-import { parseMarkdown } from '../../utils/parseMarkdown';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 
 interface ClassCardProps {
   class: Class;
 }
 
 const ClassCard = ({ class: classData }: ClassCardProps) => {
-  const { id, name, description, targetAudience, price, discount, discountEndDate, imageUrl } =
-    classData;
+  const {
+    id,
+    name,
+    description,
+    schedule,
+    price,
+    discount,
+    discountEndDate,
+    imageUrl,
+    targetAudience,
+  } = classData;
 
   const hasValidDiscountValue = hasValidDiscount(discount, discountEndDate);
   const finalPrice = hasValidDiscountValue ? calculateDiscountedPrice(price, discount) : price;
 
+  const descriptionText = description
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/^[\s•-]+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
   return (
     <Card className="overflow-hidden transition-all duration-200 hover:scale-[1.02] hover:shadow-lg max-w-[400px] w-full mx-auto">
-      <div className="aspect-[1180/800] w-full flex items-center justify-center bg-background">
-        <LazyImage
-          src={imageUrl}
-          alt={name}
-          style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-          className="bg-background"
-        />
-      </div>
+      <Link href={`/classes/${id}`} aria-hidden="true" tabIndex={-1} className="block">
+        <div className="aspect-[1180/800] w-full flex items-center justify-center bg-background">
+          <LazyImage
+            src={imageUrl}
+            alt={name}
+            style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+            className="bg-background"
+          />
+        </div>
+      </Link>
 
       <CardContent className="p-5 flex flex-col h-full">
-        <h3 className="text-xl font-bold text-foreground mb-2 line-clamp-2">{name}</h3>
+        <h3 className="text-xl font-bold text-foreground mb-2 line-clamp-2">
+          <Link href={`/classes/${id}`} className="transition-colors hover:text-primary">
+            {name}
+          </Link>
+        </h3>
 
-        <div className="text-muted-foreground text-sm mb-4 line-clamp-3 flex-grow">
-          {parseMarkdown(description)}
-        </div>
+        <p className="text-muted-foreground text-sm mb-4 line-clamp-3 flex-grow">
+          {descriptionText}
+        </p>
 
-        <div className="mb-4">
-          <div className="flex items-center text-sm text-muted-foreground py-1">
-            <span className="font-medium mr-2 w-20">Lịch học:</span>
-            <span>thứ 2 đến 4</span>
-          </div>
-          <Separator />
-          <div className="flex items-center text-sm text-muted-foreground py-1">
-            <span className="font-medium mr-2 w-20">Giờ học:</span>
-            <span>19:30 đến 21:30</span>
-          </div>
-          <Separator />
-          <div className="flex items-center text-sm text-muted-foreground py-1">
-            <span className="font-medium mr-2 w-20">Số lượng:</span>
-            <span>12</span>
-          </div>
+        <div className="mb-4 flex items-center text-sm text-muted-foreground">
+          <span className="mr-2 font-medium">Lịch học:</span>
+          <span>{schedule || 'Linh hoạt'}</span>
         </div>
 
         <div className="flex items-center justify-between mb-4">
@@ -92,6 +100,7 @@ const ClassCard = ({ class: classData }: ClassCardProps) => {
                 trackUserEngagement('click', 'class_detail_button');
               }}
             >
+              <LinkPendingSpinner />
               Xem chi tiết
             </Link>
           </Button>
@@ -109,6 +118,7 @@ const ClassCard = ({ class: classData }: ClassCardProps) => {
                 trackUserEngagement('click', 'class_register_button');
               }}
             >
+              <LinkPendingSpinner />
               Đăng ký
             </Link>
           </Button>
