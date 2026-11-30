@@ -5,6 +5,7 @@ import { Toaster } from 'sonner';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import ErrorBoundary from '@/components/shared/ErrorBoundary';
 import AnalyticsTracker from '@/components/shared/AnalyticsTracker';
+import NavigationProgress from '@/components/shared/NavigationProgress';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import ThemeInitializer from '@/components/providers/ThemeInitializer';
@@ -22,6 +23,7 @@ const AppProviders = ({ children }: AppProvidersProps) => (
           <Suspense fallback={null}>
             <AnalyticsTracker />
           </Suspense>
+          <NavigationProgress />
           {children}
           <Toaster richColors position="top-right" />
         </AuthProvider>

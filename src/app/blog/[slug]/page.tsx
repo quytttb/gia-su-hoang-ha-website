@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import BlogDetailScreen from '@/components/screens/BlogDetailScreen';
 import { hasSupabaseConfig } from '@/lib/env';
 import { getPostBySlug, getRelatedPosts } from '@/data/blog';
@@ -10,6 +11,8 @@ interface BlogDetailRouteProps {
 }
 
 export const dynamic = 'force-dynamic';
+
+const getPublicPost = cache(getPostBySlug);
 
 export const generateMetadata = async ({ params }: BlogDetailRouteProps): Promise<Metadata> => {
   const { slug } = await params;
@@ -23,7 +26,7 @@ export const generateMetadata = async ({ params }: BlogDetailRouteProps): Promis
   }
 
   try {
-    const post = await getPostBySlug(slug);
+    const post = await getPublicPost(slug);
     if (post) {
       return buildMetadata({
         title: post.seo?.metaTitle || `${post.title} - Blog Giáo Dục`,
@@ -46,7 +49,7 @@ export const generateMetadata = async ({ params }: BlogDetailRouteProps): Promis
 
 const BlogDetailRoute = async ({ params }: BlogDetailRouteProps) => {
   const { slug } = await params;
-  const post = await getPostBySlug(slug);
+  const post = await getPublicPost(slug);
   if (!post) notFound();
   const { relatedPosts, latestPosts } = await getRelatedPosts(
     post.id,

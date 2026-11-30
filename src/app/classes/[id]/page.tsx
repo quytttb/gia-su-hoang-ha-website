@@ -30,9 +30,14 @@ export const generateMetadata = async ({ params }: ClassDetailRouteProps): Promi
 
 const ClassDetailRoute = async ({ params }: ClassDetailRouteProps) => {
   const { id } = await params;
-  const course = await getPublicClass(id);
+  const [course, schedules] = await Promise.all([
+    getPublicClass(id),
+    getSchedulesByClassId(id).catch(error => {
+      console.error('Failed to load schedules for class:', id, error);
+      return [];
+    }),
+  ]);
   if (!course) notFound();
-  const schedules = await getSchedulesByClassId(id);
 
   return <ClassDetailScreen course={course} schedules={schedules} />;
 };
