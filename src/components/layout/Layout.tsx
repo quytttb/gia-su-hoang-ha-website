@@ -29,7 +29,7 @@ const Layout = ({ children }: LayoutProps) => {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.3 }}
-        className={`flex-grow relative z-10 pt-28 ${isHomePage ? 'pb-0' : 'pb-16'}`}
+        className={`flex-grow relative z-10 pt-20 md:pt-24 lg:pt-28 ${isHomePage ? 'pb-0' : 'pb-16'}`}
       >
         {children}
       </motion.main>
