@@ -55,7 +55,14 @@ const ClassCard = ({ class: classData }: ClassCardProps) => {
           </Link>
         </h3>
 
-        <p className="text-muted-foreground text-sm mb-4 line-clamp-3 flex-grow">
+        <p
+          className="text-muted-foreground text-sm mb-4 overflow-hidden"
+          style={{
+            display: '-webkit-box',
+            WebkitBoxOrient: 'vertical',
+            WebkitLineClamp: 3,
+          }}
+        >
           {descriptionText}
         </p>
 
