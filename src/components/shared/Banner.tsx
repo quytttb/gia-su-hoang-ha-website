@@ -111,7 +111,7 @@ const Banner = ({ banners, autoplay = true, interval = 8000 }: BannerProps) => {
 
   return (
     <div
-      className="relative overflow-hidden aspect-[16/6] min-h-[300px] max-h-[500px]"
+      className="relative w-full overflow-hidden bg-muted h-[300px] sm:h-[360px] md:h-[420px] lg:h-[460px] xl:h-[500px] 2xl:h-[560px]"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -122,42 +122,41 @@ const Banner = ({ banners, autoplay = true, interval = 8000 }: BannerProps) => {
     >
       {/* Banner Images */}
       <div
-        className="flex transition-transform duration-500"
+        className="flex h-full transition-transform duration-500"
         style={{ transform: `translateX(-${currentIndex * 100}%)` }}
       >
         {activeBanners.map(banner => (
-          <div key={banner.id} className="w-full flex-shrink-0">
-            <div
-              className="w-full h-full aspect-[16/6] min-h-[300px] max-h-[500px] bg-cover bg-center relative"
-              style={{
-                backgroundImage: `url(${banner.imageUrl})`,
-              }}
-            >
-              {/* Chỉ hiển thị overlay khi có tiêu đề, phụ đề hoặc link */}
-              {(banner.title || banner.subtitle || banner.link) && (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="text-center p-4 max-w-3xl">
-                    <div className="inline-block bg-black/40 backdrop-blur-sm rounded-xl px-6 py-4">
-                      {banner.title && (
-                        <h2 className="text-4xl md:text-5xl font-extrabold mb-4 text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.8)]">
-                          {banner.title}
-                        </h2>
-                      )}
-                      {banner.subtitle && (
-                        <p className="text-xl md:text-2xl mb-6 text-white/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] font-semibold">
-                          {banner.subtitle}
-                        </p>
-                      )}
-                      {banner.link && (
-                        <Button asChild size="lg" className="shadow-lg hover:shadow-xl">
-                          <a href={banner.link}>Xem thêm</a>
-                        </Button>
-                      )}
-                    </div>
+          <div
+            key={banner.id}
+            className="relative w-full h-full flex-shrink-0 bg-cover bg-center"
+            style={{
+              backgroundImage: `url(${banner.imageUrl})`,
+            }}
+          >
+            {/* Chỉ hiển thị overlay khi có tiêu đề, phụ đề hoặc link */}
+            {(banner.title || banner.subtitle || banner.link) && (
+              <div className="absolute inset-0 flex items-center justify-center px-4">
+                <div className="text-center max-w-3xl">
+                  <div className="inline-block bg-black/40 backdrop-blur-sm rounded-xl px-4 py-3 sm:px-6 sm:py-4">
+                    {banner.title && (
+                      <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold mb-2 sm:mb-4 text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.8)] line-clamp-3">
+                        {banner.title}
+                      </h2>
+                    )}
+                    {banner.subtitle && (
+                      <p className="text-base sm:text-lg md:text-xl lg:text-2xl mb-4 sm:mb-6 text-white/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] font-semibold line-clamp-3 md:line-clamp-none">
+                        {banner.subtitle}
+                      </p>
+                    )}
+                    {banner.link && (
+                      <Button asChild size="lg" className="shadow-lg hover:shadow-xl">
+                        <a href={banner.link}>Xem thêm</a>
+                      </Button>
+                    )}
                   </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -168,27 +167,27 @@ const Banner = ({ banners, autoplay = true, interval = 8000 }: BannerProps) => {
           <Button
             variant="secondary"
             size="icon"
-            className="absolute top-1/2 left-4 -translate-y-1/2 bg-background/80 hover:bg-background"
+            className="hidden lg:inline-flex absolute z-10 top-1/2 left-4 -translate-y-1/2 h-10 w-10 bg-background/80 hover:bg-background"
             onClick={handlePrev}
             aria-label="Banner trước"
           >
-            <ChevronLeft className="h-6 w-6" />
+            <ChevronLeft className="h-5 w-5 sm:h-6 sm:w-6" />
           </Button>
           <Button
             variant="secondary"
             size="icon"
-            className="absolute top-1/2 right-4 -translate-y-1/2 bg-background/80 hover:bg-background"
+            className="hidden lg:inline-flex absolute z-10 top-1/2 right-4 -translate-y-1/2 h-10 w-10 bg-background/80 hover:bg-background"
             onClick={handleNext}
             aria-label="Banner sau"
           >
-            <ChevronRight className="h-6 w-6" />
+            <ChevronRight className="h-5 w-5 sm:h-6 sm:w-6" />
           </Button>
         </>
       )}
 
       {/* Indicators */}
       {activeBanners.length > 1 && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex space-x-2">
+        <div className="absolute z-10 bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 flex space-x-2">
           {activeBanners.map((_, index) => (
             <Button
               key={index}

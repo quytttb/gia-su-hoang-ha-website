@@ -65,7 +65,7 @@ const navigation: NavigationItem[] = [
 
 const navLinkClass = (active: boolean) =>
   cn(
-    'px-3 py-2 rounded-full font-medium transition-all duration-200',
+    'px-3 py-2 rounded-full font-medium whitespace-nowrap transition-all duration-200',
     active
       ? 'bg-primary text-primary-foreground shadow-lg'
       : 'text-foreground hover:text-primary hover:bg-primary/10'
@@ -107,10 +107,10 @@ const Header = () => {
   return (
     <header className="fixed top-0 left-0 w-full z-50 bg-background border-b border-border shadow-sm transition-colors duration-200">
       <div className="container-custom">
-        <div className="flex justify-between items-center py-3 md:py-4">
-          <Logo variant="text" size="lg" />
+        <div className="flex justify-between items-center gap-3 py-3 md:py-4">
+          <Logo variant="text" size="lg" className="shrink-0" />
 
-          <nav className="hidden md:flex space-x-2 items-center">
+          <nav className="hidden xl:flex space-x-1 items-center">
             {navigation.map(item =>
               item.hasDropdown ? (
                 <DropdownMenu key={item.name}>
@@ -149,7 +149,7 @@ const Header = () => {
             <ThemeToggle />
           </nav>
 
-          <div className="md:hidden flex items-center space-x-2">
+          <div className="xl:hidden flex items-center space-x-2">
             <ThemeToggle />
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>

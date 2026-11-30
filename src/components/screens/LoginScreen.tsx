@@ -80,7 +80,7 @@ const LoginScreen: React.FC = () => {
         </div>
 
         <Card className="shadow-lg">
-          <CardContent className="p-8">
+          <CardContent className="p-6 sm:p-8">
             <form onSubmit={handleSubmit} className="space-y-6">
               {displayError && (
                 <Alert variant="destructive">
@@ -143,7 +143,7 @@ const LoginScreen: React.FC = () => {
                 )}
               </Button>
 
-              <div className="text-center space-y-2">
+              <div className="flex flex-col items-center gap-2 pt-1 text-center">
                 <Link href="/forgot-password" className="text-sm text-primary hover:underline">
                   Quên mật khẩu?
                 </Link>

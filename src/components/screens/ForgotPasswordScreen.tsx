@@ -65,7 +65,7 @@ const ForgotPasswordScreen: React.FC = () => {
         </div>
 
         <Card className="shadow-lg">
-          <CardContent className="p-8">
+          <CardContent className="p-6 sm:p-8">
             {sent ? (
               <div className="space-y-6 text-center">
                 <div className="flex justify-center">

@@ -60,12 +60,12 @@ const PageHero = ({
       <div className="container-custom relative z-20 flex flex-col items-center justify-center text-center">
         <h1
           id={id}
-          className="text-4xl md:text-5xl font-extrabold tracking-tight mb-4 text-foreground drop-shadow-sm"
+          className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight mb-4 text-foreground drop-shadow-sm"
         >
           {title}
         </h1>
         {description && (
-          <p className="text-xl md:text-2xl text-muted-foreground max-w-4xl mx-auto mb-0">
+          <p className="text-lg sm:text-xl md:text-2xl text-muted-foreground max-w-4xl mx-auto mb-0">
             {description}
           </p>
         )}

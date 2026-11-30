@@ -63,7 +63,7 @@ const HomeScreen = ({ banners, centerInfo, featuredClasses }: HomeScreenProps) =
           <div className="text-center mb-6">
             <SectionHeading title="Đối tác của chúng tôi" variant="centered" />
           </div>
-          <div className="flex flex-wrap justify-center items-center gap-24 mt-8">
+          <div className="flex flex-wrap justify-center items-center gap-8 sm:gap-12 lg:gap-20 mt-8">
             <img
               src="/images/partners/lam_son.png"
               alt="THPT Chuyên Lam Sơn"

@@ -13,8 +13,8 @@ const Footer = ({ isContactPage = false }: FooterProps) => {
   return (
     <footer className="bg-muted text-foreground pt-12 pb-6 border-t border-border">
       <div className="container-custom">
-        <div className="grid grid-cols-1 md:grid-cols-[400px_320px_1fr] gap-8">
-          <div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="min-w-0">
             <Logo variant="text" size="lg" linkTo="/" className="mb-4" />
             <p className="text-muted-foreground mb-6">Trung tâm gia sư uy tín tại Thanh Hóa</p>
             <p className="text-muted-foreground mb-6">
@@ -32,7 +32,7 @@ const Footer = ({ isContactPage = false }: FooterProps) => {
             </div>
           </div>
 
-          <div>
+          <div className="min-w-0">
             <h4 className="text-lg font-semibold mb-4 text-foreground">Liên kết nhanh</h4>
             <ul className="space-y-3">
               {[
@@ -57,9 +57,9 @@ const Footer = ({ isContactPage = false }: FooterProps) => {
             </ul>
           </div>
 
-          <div>
+          <div className="min-w-0 sm:col-span-2 lg:col-span-1">
             <h4 className="text-lg font-semibold mb-4 text-foreground">Liên hệ</h4>
-            <address className="not-italic text-muted-foreground mb-6 space-y-3">
+            <address className="not-italic text-muted-foreground mb-6 space-y-3 break-words">
               <p className="flex items-start">
                 <MapPin className="w-5 h-5 mr-2 text-primary shrink-0 mt-0.5" />
                 <span>{CENTER_INFO.address}</span>

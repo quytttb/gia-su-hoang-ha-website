@@ -87,7 +87,7 @@ const ResetPasswordScreen: React.FC = () => {
             </h2>
           </div>
           <Card className="shadow-lg">
-            <CardContent className="p-8 space-y-4 text-center">
+            <CardContent className="p-6 sm:p-8 space-y-4 text-center">
               <Alert>
                 <AlertDescription>
                   Mật khẩu của bạn đã được cập nhật. Vui lòng đăng nhập với mật khẩu mới.
@@ -115,7 +115,7 @@ const ResetPasswordScreen: React.FC = () => {
         </div>
 
         <Card className="shadow-lg">
-          <CardContent className="p-8">
+          <CardContent className="p-6 sm:p-8">
             <form onSubmit={handleSubmit} className="space-y-6">
               {displayError && (
                 <Alert variant="destructive">
@@ -179,8 +179,8 @@ const ResetPasswordScreen: React.FC = () => {
                 )}
               </Button>
 
-              <div className="text-center text-sm">
-                <span className="text-muted-foreground">Chưa có liên kết? </span>
+              <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-center text-sm">
+                <span className="text-muted-foreground">Chưa có liên kết?</span>
                 <Link href="/forgot-password" className="text-primary hover:underline">
                   Yêu cầu đặt lại mật khẩu
                 </Link>

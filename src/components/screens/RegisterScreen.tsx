@@ -91,7 +91,7 @@ const RegisterScreen: React.FC = () => {
             <h2 className="text-xl font-semibold text-foreground mb-2">Đăng ký thành công</h2>
           </div>
           <Card className="shadow-lg">
-            <CardContent className="p-8 space-y-4 text-center">
+            <CardContent className="p-6 sm:p-8 space-y-4 text-center">
               <Alert>
                 <AlertDescription>
                   Tài khoản của bạn đã được tạo. Vui lòng đăng nhập để tiếp tục.
@@ -121,7 +121,7 @@ const RegisterScreen: React.FC = () => {
         </div>
 
         <Card className="shadow-lg">
-          <CardContent className="p-8">
+          <CardContent className="p-6 sm:p-8">
             <form onSubmit={handleSubmit} className="space-y-6">
               {displayError && (
                 <Alert variant="destructive">
@@ -215,8 +215,8 @@ const RegisterScreen: React.FC = () => {
                 )}
               </Button>
 
-              <div className="text-center text-sm">
-                <span className="text-muted-foreground">Đã có tài khoản? </span>
+              <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-center text-sm">
+                <span className="text-muted-foreground">Đã có tài khoản?</span>
                 <Link href="/login" className="text-primary hover:underline">
                   Đăng nhập
                 </Link>
