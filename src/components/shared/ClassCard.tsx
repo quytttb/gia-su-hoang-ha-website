@@ -36,7 +36,7 @@ const ClassCard = ({ class: classData }: ClassCardProps) => {
     .trim();
 
   return (
-    <Card className="overflow-hidden transition-all duration-200 hover:scale-[1.02] hover:shadow-lg max-w-[400px] w-full mx-auto">
+    <Card className="flex flex-col overflow-hidden transition-all duration-200 hover:scale-[1.02] hover:shadow-lg max-w-[400px] w-full mx-auto">
       <Link href={`/classes/${id}`} aria-hidden="true" tabIndex={-1} className="block">
         <div className="aspect-[1180/800] w-full flex items-center justify-center bg-background">
           <LazyImage
@@ -48,7 +48,7 @@ const ClassCard = ({ class: classData }: ClassCardProps) => {
         </div>
       </Link>
 
-      <CardContent className="p-5 flex flex-col h-full">
+      <CardContent className="p-5 flex flex-1 flex-col">
         <h3 className="text-xl font-bold text-foreground mb-2 line-clamp-2">
           <Link href={`/classes/${id}`} className="transition-colors hover:text-primary">
             {name}
